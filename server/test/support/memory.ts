@@ -2,6 +2,7 @@ import { sha256 } from '../../src/documents/index.ts';
 import type { Adapters } from '../../src/composition-root.ts';
 import type { FileStore, StoredFile } from '../../src/shared/ports.ts';
 import { InMemoryStandardRepository } from '../../src/standards/infrastructure/standard-repositories.ts';
+import { directWriter, InMemoryContractRepository } from '../../src/contracts/infrastructure/adapters.ts';
 
 export class InMemoryFileStore implements FileStore {
   readonly items = new Map<string, StoredFile>();
@@ -20,6 +21,8 @@ export function memoryAdapters(now = new Date('2026-12-10T14:00:00Z')): Adapters
   return {
     files: new InMemoryFileStore(),
     standards: new InMemoryStandardRepository(),
+    contracts: new InMemoryContractRepository(),
+    writer: directWriter,
     clock: { now: () => now },
     ids: { next: () => `id-${++n}` },
   };

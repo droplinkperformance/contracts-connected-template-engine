@@ -1,0 +1,87 @@
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import { sendError, sendProblem } from '../../shared/http/problem.ts';
+import type {
+  AcknowledgeWarningHandler,
+  ConfirmSensitiveTermHandler,
+  CreateContractHandler,
+  SetContractValuesHandler,
+} from '../application/commands/contract-commands.ts';
+import type { GetContractHandler, ListContractsHandler } from '../application/queries/get-contract.ts';
+
+export interface ContractsHandlers {
+  readonly createContract: CreateContractHandler;
+  readonly setValues: SetContractValuesHandler;
+  readonly confirmSensitive: ConfirmSensitiveTermHandler;
+  readonly acknowledge: AcknowledgeWarningHandler;
+  readonly getContract: GetContractHandler;
+  readonly listContracts: ListContractsHandler;
+}
+
+const invalid = { code: 'request.invalid', message: 'Invalid request.' };
+const CreateBody = z.object({ standardId: z.string().min(1).max(100) });
+const ValuesBody = z.object({
+  values: z
+    .array(
+      z.object({
+        field: z.string().min(1).max(100),
+        value: z.string().max(5000),
+        origin: z.enum(['typed', 'reused_from_file', 'same_as_signer']),
+        sourceFile: z.string().max(300).optional(),
+      }),
+    )
+    .min(1)
+    .max(50),
+});
+const SensitiveBody = z.object({ value: z.string().min(1).max(10) });
+const AckBody = z.object({ findingId: z.string().min(1).max(200) });
+
+export function registerContractsRoutes(app: FastifyInstance, h: ContractsHandlers): void {
+  app.post('/api/contracts', async (request, reply) => {
+    const body = CreateBody.safeParse(request.body);
+    if (!body.success) return sendProblem(reply, request, 400, invalid);
+    const r = await h.createContract.execute(body.data);
+    return r.ok ? reply.code(201).send(r.value) : sendError(reply, request, r.error);
+  });
+
+  app.get('/api/contracts', async () => {
+    const r = await h.listContracts.execute();
+    return r.ok ? r.value : [];
+  });
+
+  app.get<{ Params: { id: string } }>('/api/contracts/:id', async (request, reply) => {
+    const r = await h.getContract.execute({ contractId: request.params.id });
+    return r.ok ? r.value : sendError(reply, request, r.error);
+  });
+
+  app.put<{ Params: { id: string } }>('/api/contracts/:id/values', async (request, reply) => {
+    const body = ValuesBody.safeParse(request.body);
+    if (!body.success) return sendProblem(reply, request, 400, invalid);
+    const values = body.data.values.map(({ sourceFile, ...rest }) =>
+      sourceFile ? { ...rest, sourceFile } : rest,
+    );
+    const r = await h.setValues.execute({ contractId: request.params.id, values });
+    return r.ok ? r.value : sendError(reply, request, r.error);
+  });
+
+  app.put<{ Params: { id: string; field: string } }>(
+    '/api/contracts/:id/sensitive/:field',
+    async (request, reply) => {
+      const body = SensitiveBody.safeParse(request.body);
+      if (!body.success) return sendProblem(reply, request, 400, invalid);
+      const r = await h.confirmSensitive.execute({
+        contractId: request.params.id,
+        field: request.params.field,
+        value: body.data.value,
+      });
+      return r.ok ? r.value : sendError(reply, request, r.error);
+    },
+  );
+
+  app.post<{ Params: { id: string } }>('/api/contracts/:id/acknowledgements', async (request, reply) => {
+    const body = AckBody.safeParse(request.body);
+    if (!body.success) return sendProblem(reply, request, 400, invalid);
+    const r = await h.acknowledge.execute({ contractId: request.params.id, findingId: body.data.findingId });
+    return r.ok ? r.value : sendError(reply, request, r.error);
+  });
+}

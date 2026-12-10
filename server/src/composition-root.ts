@@ -15,10 +15,26 @@ import {
   SetStandardValueHandler,
 } from './standards/application/decide/decide.ts';
 import type { StandardsHandlers } from './standards/http/routes.ts';
+import type { ContractRepository, DocumentWriter } from './contracts/application/ports.ts';
+import {
+  ApprovedStandardsFromRepository,
+  directWriter,
+  FileContractRepository,
+} from './contracts/infrastructure/adapters.ts';
+import {
+  AcknowledgeWarningHandler,
+  ConfirmSensitiveTermHandler,
+  CreateContractHandler,
+  SetContractValuesHandler,
+} from './contracts/application/commands/contract-commands.ts';
+import { GetContractHandler, ListContractsHandler } from './contracts/application/queries/get-contract.ts';
+import type { ContractsHandlers } from './contracts/http/routes.ts';
 
 export interface Adapters {
   readonly files: FileStore;
   readonly standards: StandardRepository;
+  readonly contracts: ContractRepository;
+  readonly writer: DocumentWriter;
   readonly clock: Clock;
   readonly ids: IdGenerator;
 }
@@ -26,12 +42,15 @@ export interface Adapters {
 export const fileAdapters = (config: Config): Adapters => ({
   files: new FsFileStore(config.DATA_DIR),
   standards: new FileStandardRepository(config.DATA_DIR),
+  contracts: new FileContractRepository(config.DATA_DIR),
+  writer: directWriter,
   clock: { now: () => new Date() },
   ids: { next: () => randomUUID() },
 });
 
 /** The one place where adapters meet handlers. */
-export function composeHandlers(a: Adapters): { standards: StandardsHandlers } {
+export function composeHandlers(a: Adapters): { standards: StandardsHandlers; contracts: ContractsHandlers } {
+  const approved = new ApprovedStandardsFromRepository(a.standards);
   return {
     standards: {
       importFiles: new ImportFilesHandler(a.files),
@@ -42,6 +61,14 @@ export function composeHandlers(a: Adapters): { standards: StandardsHandlers } {
       setStandardValue: new SetStandardValueHandler(a.standards),
       approveClearMatches: new ApproveClearMatchesHandler(a.standards),
       approveStandard: new ApproveStandardHandler(a.standards, a.clock),
+    },
+    contracts: {
+      createContract: new CreateContractHandler(a.contracts, approved, a.clock, a.ids),
+      setValues: new SetContractValuesHandler(a.contracts, approved, a.clock),
+      confirmSensitive: new ConfirmSensitiveTermHandler(a.contracts, approved, a.clock),
+      acknowledge: new AcknowledgeWarningHandler(a.contracts, approved, a.clock),
+      getContract: new GetContractHandler(a.contracts, approved),
+      listContracts: new ListContractsHandler(a.contracts),
     },
   };
 }
