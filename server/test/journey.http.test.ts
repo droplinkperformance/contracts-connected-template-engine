@@ -1,0 +1,230 @@
+import { describe, expect, it } from 'vitest';
+import type { FastifyInstance } from 'fastify';
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
+import { buildApp } from '../src/app.ts';
+import { loadConfig } from '../src/config.ts';
+import { writeDocument } from '../src/documents/index.ts';
+import type { DocumentWriter } from '../src/contracts/application/ports.ts';
+import { SAMPLE_NAMES } from './fixtures/samples.ts';
+import { approveStandard, newApp, type Key } from './support/journey.ts';
+import { memoryAdapters } from './support/memory.ts';
+import { BAYSIDE, SECOND_DEAL } from './support/standards.ts';
+
+type Deal = typeof BAYSIDE | typeof SECOND_DEAL;
+
+function dealValues(deal: Deal) {
+  return [
+    ...Object.entries(deal.typed).map(([field, value]) => ({ field, value, origin: 'typed' })),
+    ...Object.entries(deal.reused).map(([field, value]) => ({
+      field,
+      value,
+      origin: 'reused_from_file',
+      sourceFile: SAMPLE_NAMES.palmetto,
+    })),
+    { field: 'selling_company_notice_recipient', value: '', origin: 'same_as_signer' },
+  ];
+}
+
+async function contractWithDeal(app: FastifyInstance, deal: Deal = BAYSIDE, baseline: Key = 'palmetto') {
+  const standardId = await approveStandard(app, baseline);
+  const id = (await app.inject({ method: 'POST', url: '/api/contracts', payload: { standardId } })).json()
+    .contractId as string;
+  expect(
+    (
+      await app.inject({
+        method: 'PUT',
+        url: `/api/contracts/${id}/values`,
+        payload: { values: dealValues(deal) },
+      })
+    ).statusCode,
+  ).toBe(200);
+  expect(
+    (
+      await app.inject({
+        method: 'PUT',
+        url: `/api/contracts/${id}/sensitive/retainage_percentage`,
+        payload: { value: deal.retainage },
+      })
+    ).statusCode,
+  ).toBe(200);
+  return id;
+}
+
+const call = (app: FastifyInstance, id: string) => ({
+  generate: () => app.inject({ method: 'POST', url: `/api/contracts/${id}/generate` }),
+  review: async () => (await app.inject({ method: 'GET', url: `/api/contracts/${id}/review` })).json(),
+  ready: (reviewed = true) =>
+    app.inject({ method: 'POST', url: `/api/contracts/${id}/ready`, payload: { reviewed } }),
+  ack: (findingId: string) =>
+    app.inject({ method: 'POST', url: `/api/contracts/${id}/acknowledgements`, payload: { findingId } }),
+  download: () => app.inject({ method: 'GET', url: `/api/contracts/${id}/file` }),
+  set: (values: object[]) =>
+    app.inject({ method: 'PUT', url: `/api/contracts/${id}/values`, payload: { values } }),
+});
+
+describe('happy path over HTTP (R5: replaces the Playwright path; AC-M3, AC-M8, AC-M9, AC-M12)', () => {
+  it('Bayside reaches Ready only after the warning is acknowledged and the review confirmed, then downloads', async () => {
+    const app = await newApp();
+    const c = call(app, await contractWithDeal(app));
+    expect((await c.generate()).statusCode).toBe(200);
+
+    const review = await c.review();
+    expect(review.fileCheck).toMatchObject({ ran: true, passed: true });
+    expect(review.mustFix).toBe(0);
+    expect(review.toAcknowledge).toBe(1);
+    expect(review.canMarkReady).toBe(false);
+    expect(review.sensitiveTerms).toEqual([
+      {
+        field: 'retainage_percentage',
+        label: 'Retainage',
+        standardValue: '10',
+        contractValue: '5',
+        deviates: true,
+        acknowledged: false,
+      },
+    ]);
+    expect(review.legalWording.by).toBe('Demonstration user (no login)');
+    expect(review.fileName).toBe('Subcontract NB-2026-047-SC-006 - Bayside Concrete Co.docx');
+    expect(review.documentTitle).toBe('Subcontract NB-2026-047-SC-006');
+    expect(review.aiProposed).toBe(false);
+    expect(review.placements.find((p: { field: string }) => p.field === 'project_number')).toMatchObject({
+      value: 'NB-2026-047',
+      origin: 'reused_from_file',
+      sourceFile: SAMPLE_NAMES.palmetto,
+    });
+    expect(
+      review.placements.find((p: { field: string }) => p.field === 'scope_amount_in_words'),
+    ).toMatchObject({ origin: 'computed' });
+
+    expect((await c.ready()).json().code).toBe('contracts.warnings_open');
+    expect((await c.ack('sensitive_deviation:retainage_percentage')).statusCode).toBe(200);
+    expect((await c.ready(false)).json().code).toBe('contracts.review_not_confirmed');
+    expect((await c.download()).statusCode).toBe(404);
+
+    expect((await c.ready(true)).statusCode).toBe(200);
+    const ready = await c.review();
+    expect(ready.state).toBe('ready');
+    expect(ready.acknowledgedWarnings).toHaveLength(1);
+    const file = await c.download();
+    expect(file.statusCode).toBe(200);
+    expect(file.headers['content-disposition']).toContain(
+      encodeURIComponent('Subcontract NB-2026-047-SC-006 - Bayside Concrete Co.docx'),
+    );
+    expect([...file.rawPayload.subarray(0, 4)]).toEqual([0x50, 0x4b, 0x03, 0x04]);
+  });
+
+  it('AC-M9: changing a value of a Ready contract returns it to Draft and the earlier file is no longer offered', async () => {
+    const app = await newApp();
+    const c = call(app, await contractWithDeal(app, SECOND_DEAL));
+    await c.generate();
+    expect((await c.ready()).statusCode).toBe(200);
+    expect((await c.download()).statusCode).toBe(200);
+
+    expect((await c.set([{ field: 'scope_name', value: 'Glass', origin: 'typed' }])).statusCode).toBe(200);
+    const review = await c.review();
+    expect(review.state).toBe('draft');
+    expect(review.fileCheck.ran).toBe(false);
+    expect((await c.download()).statusCode).toBe(404);
+    expect((await c.ready()).json().code).toBe('contracts.not_generated');
+  });
+
+  it.each(['gulfstream', 'summit'] as const)(
+    'AC-M10: the second deal reaches Ready with %s as baseline',
+    async (baseline) => {
+      const app = await newApp();
+      const c = call(app, await contractWithDeal(app, SECOND_DEAL, baseline));
+      await c.generate();
+      expect((await c.review()).fileCheck.passed).toBe(true);
+      expect((await c.ready()).statusCode).toBe(200);
+    },
+  );
+});
+
+describe('Ready is refused on the server (AC-M7)', () => {
+  it.each([
+    [
+      'a required blank is empty',
+      [{ field: 'selling_company_license_number', value: '', origin: 'typed' }],
+      'required_blank_empty',
+    ],
+    [
+      'completion precedes start',
+      [{ field: 'project_estimated_end_date', value: '2026-07-01', origin: 'typed' }],
+      'invalid_value',
+    ],
+    [
+      'the number equals an uploaded file',
+      [{ field: 'scope_contract_number', value: 'NB-2026-047-SC-005', origin: 'typed' }],
+      'number_from_uploaded_file',
+    ],
+  ])('when %s', async (_, values, check) => {
+    const app = await newApp();
+    const c = call(app, await contractWithDeal(app, SECOND_DEAL));
+    await c.set(values);
+    await c.generate();
+    const review = await c.review();
+    expect(review.findings.map((f: { check: string }) => f.check)).toContain(check);
+    expect(review.fileCheck.ran).toBe(false);
+    expect((await c.ready()).json().code).toBe('contracts.must_fix_open');
+  });
+
+  it('when retainage is not confirmed', async () => {
+    const app = await newApp();
+    const standardId = await approveStandard(app);
+    const id = (await app.inject({ method: 'POST', url: '/api/contracts', payload: { standardId } })).json()
+      .contractId;
+    const c = call(app, id);
+    await c.set(dealValues(SECOND_DEAL));
+    await c.generate();
+    expect((await c.review()).findings.map((f: { check: string }) => f.check)).toEqual([
+      'sensitive_unconfirmed',
+    ]);
+    expect((await c.ready()).json().code).toBe('contracts.must_fix_open');
+  });
+
+  it('when the generated file fails the integrity check (shown with a tampered file)', async () => {
+    const tampering: DocumentWriter = {
+      write(baseline, edits, title) {
+        const r = writeDocument(baseline, edits, title);
+        if (!r.ok) return r;
+        const entries = unzipSync(r.value);
+        entries['word/document.xml'] = strToU8(
+          strFromU8(entries['word/document.xml']!).replace('Time is of the essence.', 'Time is flexible.'),
+        );
+        return { ok: true, value: zipSync(entries) };
+      },
+    };
+    const app = await buildApp(loadConfig({ LOG_LEVEL: 'silent' }), {
+      ...memoryAdapters(),
+      writer: tampering,
+    });
+    const c = call(app, await contractWithDeal(app, SECOND_DEAL));
+    await c.generate();
+    const review = await c.review();
+    expect(review.fileCheck).toMatchObject({ ran: true, passed: false });
+    expect(review.fileCheck.levels.textual).toBe(false);
+    expect(review.findings.map((f: { check: string }) => f.check)).toContain('integrity_failed');
+    expect(review.previewAvailable).toBe(false);
+    expect((await c.ready()).json().code).toBe('contracts.file_check_failed');
+    expect((await c.download()).statusCode).toBe(404);
+  });
+
+  it('answers Problem Details with a correlation id', async () => {
+    const app = await newApp();
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/contracts/nope/ready',
+      payload: { reviewed: true },
+    });
+    expect(res.statusCode).toBe(404);
+    expect(res.headers['content-type']).toContain('application/problem+json');
+    expect(res.json()).toMatchObject({ code: 'contracts.not_found', status: 404 });
+    expect(res.json().correlationId).toBe(res.headers['x-correlation-id']);
+    const bad = await app.inject({
+      method: 'POST',
+      url: '/api/contracts/x/ready',
+      payload: { reviewed: 'yes' },
+    });
+    expect(bad.statusCode).toBe(400);
+  });
+});

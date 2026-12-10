@@ -203,6 +203,9 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
+      '@superdoc/sdk':
+        specifier: 2.36.0
+        version: 2.36.0
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
@@ -211,7 +214,7 @@ importers:
         version: 6.0.3
       vitest:
         specifier: ^5.1.2
-        version: 5.1.2(@types/node@26.6.11)(vite@8.4.2(@types/node@26.6.11))
+        version: 5.1.2(@types/node@26.6.11)(happy-dom@21.0.4)(vite@8.4.2(@types/node@26.6.11)(jiti@2.7.0))
 
   web:
     dependencies:
@@ -709,6 +712,39 @@ packages:
         optional: true
       y-websocket:
         optional: true
+
+  '@superdoc/sdk-darwin-arm64@2.36.0':
+    resolution: {integrity: sha512-iuGaaBjEdJUW2AUkzd4737svNVgCwRn/a8wjVkeugYcSn/nec46Cpsqt0MFhvHOt0km4f23FwbW0EGBt0L3v/Q==}
+    cpu: [arm64]
+    os: [darwin]
+    hasBin: true
+
+  '@superdoc/sdk-darwin-x64@2.36.0':
+    resolution: {integrity: sha512-/ZUUNIDdIAZm8udAdUB3tk0EqdQN+UFDDxEhIxWEkBgHVMmtM0qzYRcQyd2Wu+SrE97ZZZwE+J9QWy0xW5WNcg==}
+    cpu: [x64]
+    os: [darwin]
+    hasBin: true
+
+  '@superdoc/sdk-linux-arm64@2.36.0':
+    resolution: {integrity: sha512-c6aHq2hngg4RQ9E1fW+IyIvVef7Rt2gZ3CdfGJFRvGtGhPyKa8KT/W+5a4mvKom2AIQhJioIuhqEfL1Pl1wEUQ==}
+    cpu: [arm64]
+    os: [linux]
+    hasBin: true
+
+  '@superdoc/sdk-linux-x64@2.36.0':
+    resolution: {integrity: sha512-4ojklMdGlkRSiehVvTD2teVnT9E+FGmr4DU2sSN8TV10LDSm/tDQVuAXVNEqFbwy7ZZhJtvY7P6GYRzW4iQSXQ==}
+    cpu: [x64]
+    os: [linux]
+    hasBin: true
+
+  '@superdoc/sdk-windows-x64@2.36.0':
+    resolution: {integrity: sha512-2v52GKG+TQSmM8alZYC35C/rPHAVqzSbFjL8xcFRCxQEDRVNveTSmdkFP2Zhjt4OUIY9K1t+uRG2ZhrX5LDEOg==}
+    cpu: [x64]
+    os: [win32]
+    hasBin: true
+
+  '@superdoc/sdk@2.36.0':
+    resolution: {integrity: sha512-SZoqsDJz/nG7wZahcu5o1RWHRuWTxislmqSL28OymbA0kkNVD2TztQWzBscQsaTJTcVB7ZcjrPP7VOEQGYa+RQ==}
 
   '@tailwindcss/node@4.3.5':
     resolution: {integrity: sha512-yT53FzV4ke0cr/BguDxhWMpm5MJu1O2muzk+tKw6lKHjODAsYArBbWwFbJiaksfzFv1tpkO9QHGzmfs1hJT66g==}
@@ -2503,6 +2539,29 @@ snapshots:
       '@napi-rs/canvas': 0.1.100
       y-websocket: 3.1.0(yjs@13.6.33)
 
+  '@superdoc/sdk-darwin-arm64@2.36.0':
+    optional: true
+
+  '@superdoc/sdk-darwin-x64@2.36.0':
+    optional: true
+
+  '@superdoc/sdk-linux-arm64@2.36.0':
+    optional: true
+
+  '@superdoc/sdk-linux-x64@2.36.0':
+    optional: true
+
+  '@superdoc/sdk-windows-x64@2.36.0':
+    optional: true
+
+  '@superdoc/sdk@2.36.0':
+    optionalDependencies:
+      '@superdoc/sdk-darwin-arm64': 2.36.0
+      '@superdoc/sdk-darwin-x64': 2.36.0
+      '@superdoc/sdk-linux-arm64': 2.36.0
+      '@superdoc/sdk-linux-x64': 2.36.0
+      '@superdoc/sdk-windows-x64': 2.36.0
+
   '@tailwindcss/node@4.3.5':
     dependencies:
       '@jridgewell/remapping': 2.3.5
@@ -2705,15 +2764,6 @@ snapshots:
       magic-string: 1.4.5
     optionalDependencies:
       vite: 8.4.2(@types/node@26.6.11)(jiti@2.7.0)
-
-  '@vitest/mocker@5.1.2(vite@8.4.2(@types/node@26.6.11))':
-    dependencies:
-      '@jridgewell/trace-mapping': 0.3.31
-      '@vitest/spy': 5.1.2
-      estree-walker: 3.0.3
-      magic-string: 1.4.5
-    optionalDependencies:
-      vite: 8.4.2(@types/node@26.6.11)
 
   '@vitest/spy@5.1.2': {}
 
@@ -3709,18 +3759,6 @@ snapshots:
 
   uuid@11.1.1: {}
 
-  vite@8.4.2(@types/node@26.6.11):
-    dependencies:
-      lightningcss: 1.33.0
-      picomatch: 4.0.7
-      postcss: 8.5.34
-      rolldown: 1.4.0
-      tinyglobby: 0.2.17
-    optionalDependencies:
-      '@types/node': 26.6.11
-      fsevents: 2.3.3
-      napi-windows-process-start-time: 0.1.0
-
   vite@8.4.2(@types/node@26.6.11)(jiti@2.7.0):
     dependencies:
       lightningcss: 1.33.0
@@ -3753,27 +3791,6 @@ snapshots:
     optionalDependencies:
       '@types/node': 26.6.11
       happy-dom: 21.0.4
-    transitivePeerDependencies:
-      - msw
-
-  vitest@5.1.2(@types/node@26.6.11)(vite@8.4.2(@types/node@26.6.11)):
-    dependencies:
-      '@types/chai': 5.2.3
-      '@vitest/mocker': 5.1.2(vite@8.4.2(@types/node@26.6.11))
-      chai: 6.3.0
-      es-module-lexer: 2.3.2
-      expect-type: 1.4.0
-      magic-string: 1.4.5
-      obug: 3.0.0
-      picomatch: 4.0.7
-      std-env: 4.3.0
-      tinybench: 6.2.5
-      tinyexec: 1.5.1
-      tinyglobby: 0.2.17
-      vite: 8.4.2(@types/node@26.6.11)
-      why-is-node-running: 3.2.1
-    optionalDependencies:
-      '@types/node': 26.6.11
     transitivePeerDependencies:
       - msw
 

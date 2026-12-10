@@ -8,6 +8,11 @@ import type {
   SetContractValuesHandler,
 } from '../application/commands/contract-commands.ts';
 import type { GetContractHandler, ListContractsHandler } from '../application/queries/get-contract.ts';
+import type {
+  GenerateAndCheckHandler,
+  MarkReadyHandler,
+} from '../application/commands/generate-and-ready.ts';
+import type { GetContractFileHandler, GetReviewHandler } from '../application/queries/review.ts';
 
 export interface ContractsHandlers {
   readonly createContract: CreateContractHandler;
@@ -16,6 +21,10 @@ export interface ContractsHandlers {
   readonly acknowledge: AcknowledgeWarningHandler;
   readonly getContract: GetContractHandler;
   readonly listContracts: ListContractsHandler;
+  readonly generate: GenerateAndCheckHandler;
+  readonly markReady: MarkReadyHandler;
+  readonly getReview: GetReviewHandler;
+  readonly getFile: GetContractFileHandler;
 }
 
 const invalid = { code: 'request.invalid', message: 'Invalid request.' };
@@ -35,6 +44,8 @@ const ValuesBody = z.object({
 });
 const SensitiveBody = z.object({ value: z.string().min(1).max(10) });
 const AckBody = z.object({ findingId: z.string().min(1).max(200) });
+const ReadyBody = z.object({ reviewed: z.boolean() });
+const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
 export function registerContractsRoutes(app: FastifyInstance, h: ContractsHandlers): void {
   app.post('/api/contracts', async (request, reply) => {
@@ -84,4 +95,38 @@ export function registerContractsRoutes(app: FastifyInstance, h: ContractsHandle
     const r = await h.acknowledge.execute({ contractId: request.params.id, findingId: body.data.findingId });
     return r.ok ? r.value : sendError(reply, request, r.error);
   });
+
+  app.post<{ Params: { id: string } }>('/api/contracts/:id/generate', async (request, reply) => {
+    const r = await h.generate.execute({ contractId: request.params.id });
+    return r.ok ? r.value : sendError(reply, request, r.error);
+  });
+
+  app.post<{ Params: { id: string } }>('/api/contracts/:id/ready', async (request, reply) => {
+    const body = ReadyBody.safeParse(request.body);
+    if (!body.success) return sendProblem(reply, request, 400, invalid);
+    const r = await h.markReady.execute({ contractId: request.params.id, reviewed: body.data.reviewed });
+    return r.ok ? r.value : sendError(reply, request, r.error);
+  });
+
+  app.get<{ Params: { id: string } }>('/api/contracts/:id/review', async (request, reply) => {
+    const r = await h.getReview.execute({ contractId: request.params.id });
+    return r.ok ? r.value : sendError(reply, request, r.error);
+  });
+
+  for (const [path, which, disposition] of [
+    ['file', 'current', 'attachment'],
+    ['preview', 'preview', 'inline'],
+  ] as const) {
+    app.get<{ Params: { id: string } }>(`/api/contracts/:id/${path}`, async (request, reply) => {
+      const r = await h.getFile.execute({ contractId: request.params.id, which });
+      if (!r.ok) return sendError(reply, request, r.error);
+      return reply
+        .type(DOCX)
+        .header(
+          'content-disposition',
+          `${disposition}; filename*=UTF-8''${encodeURIComponent(r.value.fileName)}`,
+        )
+        .send(Buffer.from(r.value.bytes));
+    });
+  }
 }

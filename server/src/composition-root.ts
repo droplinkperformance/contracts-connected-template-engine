@@ -29,6 +29,11 @@ import {
 } from './contracts/application/commands/contract-commands.ts';
 import { GetContractHandler, ListContractsHandler } from './contracts/application/queries/get-contract.ts';
 import type { ContractsHandlers } from './contracts/http/routes.ts';
+import {
+  GenerateAndCheckHandler,
+  MarkReadyHandler,
+} from './contracts/application/commands/generate-and-ready.ts';
+import { GetContractFileHandler, GetReviewHandler } from './contracts/application/queries/review.ts';
 
 export interface Adapters {
   readonly files: FileStore;
@@ -69,6 +74,10 @@ export function composeHandlers(a: Adapters): { standards: StandardsHandlers; co
       acknowledge: new AcknowledgeWarningHandler(a.contracts, approved, a.clock),
       getContract: new GetContractHandler(a.contracts, approved),
       listContracts: new ListContractsHandler(a.contracts),
+      generate: new GenerateAndCheckHandler(a.contracts, approved, a.files, a.writer, a.clock),
+      markReady: new MarkReadyHandler(a.contracts, approved, a.clock),
+      getReview: new GetReviewHandler(a.contracts, approved),
+      getFile: new GetContractFileHandler(a.contracts, approved, a.files),
     },
   };
 }

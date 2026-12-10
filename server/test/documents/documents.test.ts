@@ -207,15 +207,51 @@ describe('documents: write and verify (ADR 0003)', () => {
 });
 
 describe('documents: leftover search fails closed', () => {
-  it('finds an old value at the end of a footer run followed by a tab', () => {
+  it('finds an old value at the end of a footer run followed by a tab when the writer skipped that place', () => {
     const baseline = mustRead(readSample('palmetto'));
-    const edits = baysideEdits(baseline).filter((e) => e.part !== 'word/footer1.xml');
-    const written = writeDocument(baseline, edits, BAYSIDE_TITLE);
+    const plan = baysideEdits(baseline);
+    const skipped = plan.filter((e) => e.part !== 'word/footer1.xml');
+    const written = writeDocument(baseline, skipped, BAYSIDE_TITLE);
     if (!written.ok) throw new Error(written.error.code);
-    const report = verify(baseline, edits, written.value);
+    const report = verify(baseline, plan, written.value);
+    expect(report.levels.textual).toBe(false);
     expect(report.leftovers).toContainEqual({
       value: 'Palmetto Drywall & Framing Co.',
       where: 'word/footer1.xml',
     });
+  });
+});
+
+describe('documents: leftovers next to identical fixed wording', () => {
+  it('should not flag an old value that the baseline also holds as fixed wording, but flag one more', () => {
+    const baseline = mustRead(readSample('palmetto'));
+    const edits = baysideEdits(baseline);
+    const written = writeDocument(baseline, edits, BAYSIDE_TITLE);
+    if (!written.ok) throw new Error(written.error.code);
+    // "Operations" is fixed wording in "Vice President of Operations": it is allowed where the baseline has it.
+    const clean = verifyGenerated({
+      baseline,
+      edits,
+      expectedTitle: BAYSIDE_TITLE,
+      bytes: written.value,
+      oldValues: ['Operations'],
+      authorisedReuse: [],
+      fileName: BAYSIDE_FILE,
+    });
+    expect(clean.leftovers).toEqual([]);
+    // One extra appearance beyond the fixed wording is a leftover.
+    const extra = mutate(written.value, 'word/footer1.xml', (x) =>
+      x.replace('Bayside Concrete Co.', 'Bayside Concrete Co. Operations'),
+    );
+    const r = verifyGenerated({
+      baseline,
+      edits,
+      expectedTitle: BAYSIDE_TITLE,
+      bytes: extra,
+      oldValues: ['Operations'],
+      authorisedReuse: [],
+      fileName: BAYSIDE_FILE,
+    });
+    expect(r.leftovers).toEqual([{ value: 'Operations', where: 'word/footer1.xml' }]);
   });
 });
