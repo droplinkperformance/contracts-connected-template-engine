@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import type { Step } from '../router';
+import { completedStep } from '../step-progress';
 
 const STEPS: Array<{ id: Exclude<Step, null>; label: string }> = [
   { id: 'standard', label: 'Standard' },
@@ -12,6 +13,14 @@ const STEPS: Array<{ id: Exclude<Step, null>; label: string }> = [
 const route = useRoute();
 const current = computed(() => (route.meta.step as Step) ?? null);
 const index = computed(() => STEPS.findIndex((s) => s.id === current.value));
+watch(
+  () => route.path,
+  () => {
+    completedStep.value = null;
+  },
+  { immediate: true },
+);
+const isDone = (i: number) => i < index.value || (i === index.value && completedStep.value === current.value);
 </script>
 
 <template>
@@ -26,19 +35,21 @@ const index = computed(() => STEPS.findIndex((s) => s.id === current.value));
           <li v-for="(s, i) in STEPS" :key="s.id" class="flex items-center gap-1">
             <span
               class="flex items-center gap-2 rounded-full px-3 py-1 text-[13px]"
-              :class="i === index ? 'bg-pale text-deep' : i < index ? 'text-ink' : 'text-mu2'"
+              :class="isDone(i) ? 'text-ink' : i === index ? 'bg-pale text-deep' : 'text-mu2'"
               :aria-current="i === index ? 'step' : undefined"
+              :data-done="isDone(i) || undefined"
+              data-test="step"
             >
               <span
                 class="grid h-5 w-5 place-items-center rounded-full text-[11px]"
                 :class="
-                  i < index
+                  isDone(i)
                     ? 'bg-green text-white'
                     : i === index
                       ? 'bg-blue text-white'
                       : 'border border-line2'
                 "
-                >{{ i < index ? '✓' : i + 1 }}</span
+                >{{ isDone(i) ? '✓' : i + 1 }}</span
               >
               {{ s.label }}
             </span>

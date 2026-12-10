@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { h } from 'vue';
 import { flushPromises, mount } from '@vue/test-utils';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import StandardBlanksPage from '../src/pages/StandardBlanksPage.vue';
 import StandardApprovePage from '../src/pages/StandardApprovePage.vue';
+import AppShell from '../src/components/AppShell.vue';
 import type { Decision, StandardTerm, StandardView } from '../src/api';
 
 const term = (id: string, kind: StandardTerm['kind'], field: string | null, value: string): StandardTerm => ({
@@ -170,5 +172,52 @@ describe('Approve the standard', () => {
     serve(view([RETAINAGE]));
     const w = await mountPage(StandardApprovePage);
     expect(w.get('[data-test=left]').text()).toContain('Decide every blank');
+  });
+});
+
+describe('Stepper', () => {
+  async function shellOnApprove(body: StandardView) {
+    serve(body);
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/approve', component: { template: '<div/>' }, meta: { step: 'standard' } },
+        ...['home', 'standard-files', 'standard-blanks', 'standard-approve', 'deal'].map((name) => ({
+          path: `/${name}/:id?`,
+          name,
+          component: { template: '<div/>' },
+        })),
+      ],
+    });
+    await router.push('/approve');
+    const w = mount(
+      { render: () => h(AppShell, null, { default: () => h(StandardApprovePage, { id: 's1' }) }) },
+      {
+        global: { plugins: [router], stubs: { DocumentViewer: true } },
+      },
+    );
+    await flushPromises();
+    return w
+      .findAll('[data-test=step]')
+      .map((s) => ({ text: s.text(), done: s.attributes('data-done') === 'true' }));
+  }
+
+  it('should show Standard as done on the approved standard page', async () => {
+    const steps = await shellOnApprove({
+      ...view([RETAINAGE, NOTICE, CLEAR], 'approved'),
+      approval: {
+        approvedBy: 'Demonstration user (no login)',
+        approvedAt: '2026-12-10T10:00:00Z',
+        wordingStatement: 'statement',
+        baselineFingerprint: 'abc',
+      },
+    } as StandardView);
+    expect(steps[0]).toEqual({ text: '✓ Standard', done: true });
+    expect(steps[1]!.done).toBe(false);
+  });
+
+  it('should keep Standard as the current step, not done, while the standard is not approved', async () => {
+    const steps = await shellOnApprove(view([RETAINAGE, NOTICE, CLEAR]));
+    expect(steps[0]).toEqual({ text: '1 Standard', done: false });
   });
 });

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 // Standard step: Approve the standard (screens.md section 5; BR-21, 22, 23, 24a, 25; AC-M2).
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { api, ApiError, longDate, needsDecision, type StandardView } from '../api';
+import { completedStep } from '../step-progress';
 import PageHeader from '../components/PageHeader.vue';
 import ActionBar from '../components/ActionBar.vue';
 import { mono, primary, secondary } from '../components/buttons';
@@ -39,6 +40,9 @@ const missing = computed(() => {
   return out;
 });
 const approved = computed(() => standard.value?.status === 'approved');
+watch(approved, (done) => {
+  completedStep.value = done ? 'standard' : null;
+});
 
 onMounted(async () => {
   try {
