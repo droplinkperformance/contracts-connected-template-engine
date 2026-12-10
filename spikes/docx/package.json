@@ -1,0 +1,16 @@
+{
+  "name": "docx-spike",
+  "private": true,
+  "type": "module",
+  "description": "Throwaway phase 2 spike. Never imported by product code.",
+  "scripts": {
+    "spike": "sh run.sh",
+    "viewer": "vite --config vite.config.js"
+  },
+  "dependencies": {
+    "@superdoc/sdk": "2.36.0",
+    "fflate": "0.8.4",
+    "superdoc": "2.39.0",
+    "vite": "8.4.2"
+  }
+}
