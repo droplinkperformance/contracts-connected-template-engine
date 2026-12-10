@@ -195,7 +195,8 @@ async function save(action: () => Promise<unknown>) {
 function saveField(f: ContractField) {
   const value = form.value[f.field] ?? '';
   const prev = contract.value?.values[f.field];
-  if (prev?.value === value && prev.origin === 'typed') return;
+  // Leaving a field she did not change keeps where its value came from (her notes, a file).
+  if (prev?.value === value) return;
   if (!prev && !value) return;
   return save(() =>
     api.put(`/api/contracts/${props.id}/values`, { values: [{ field: f.field, value, origin: 'typed' }] }),

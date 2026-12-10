@@ -118,6 +118,31 @@ afterEach(() => {
 });
 
 describe('Fill in the deal', () => {
+  it('should keep a value from her notes as it is when she leaves the field without changing it', async () => {
+    const calls = serve({
+      '/api/contracts/c1': contract({
+        values: {
+          selling_company_name: {
+            value: 'Bayside Concrete Co.',
+            origin: 'from_notes',
+            sourceFile: null,
+            sourceText: 'Bayside Concrete Co. for the X project.',
+          },
+        },
+      }),
+      '/api/standards/s1': standard,
+    });
+    const { w } = await mountPage(DealPage);
+    const input = w.get('#field-selling_company_name');
+    expect((input.element as HTMLInputElement).value).toBe('Bayside Concrete Co.');
+
+    await input.trigger('focus');
+    await input.trigger('blur');
+    await flushPromises();
+
+    expect(calls.filter(([m]) => m === 'PUT')).toEqual([]);
+  });
+
   it('should use only the note proposals she ticks, each sent with the text it came from', async () => {
     const calls = serve({
       '/api/contracts/c1': contract(),

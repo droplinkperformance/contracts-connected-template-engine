@@ -388,8 +388,7 @@ onMounted(async () => {
                 <li v-for="p in review.placements" :key="p.field">
                   <span class="font-semibold">{{ p.label }}</span>
                   <span class="text-mu">
-                    · {{ ORIGIN[p.origin] ?? p.origin
-                    }}<template v-if="p.sourceFile"> {{ p.sourceFile }}</template> ·
+                    · {{ ORIGIN[p.origin] ?? p.origin }}{{ p.sourceFile ? ` ${p.sourceFile}` : '' }} ·
                     {{ p.places.length + (p.inTitle ? 1 : 0) }} place(s)</span
                   >
                 </li>
