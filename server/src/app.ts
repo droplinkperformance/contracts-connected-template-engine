@@ -7,8 +7,13 @@ import fastifyMultipart from '@fastify/multipart';
 import type { Config } from './config.ts';
 import { registerProblemHandlers } from './shared/http/problem.ts';
 import { registerSkeleton } from './skeleton.ts';
+import { composeHandlers, fileAdapters, type Adapters } from './composition-root.ts';
+import { registerStandardsRoutes } from './standards/http/routes.ts';
 
-export async function buildApp(config: Config): Promise<FastifyInstance> {
+export async function buildApp(
+  config: Config,
+  adapters: Adapters = fileAdapters(config),
+): Promise<FastifyInstance> {
   const app = Fastify({
     logger: { level: config.LOG_LEVEL },
     requestIdHeader: 'x-correlation-id',
@@ -28,6 +33,8 @@ export async function buildApp(config: Config): Promise<FastifyInstance> {
 
   app.get('/api/health', async () => ({ status: 'ok' }));
   registerSkeleton(app);
+  const handlers = composeHandlers(adapters);
+  registerStandardsRoutes(app, handlers.standards);
 
   if (config.WEB_DIST) {
     const root = resolve(config.WEB_DIST);

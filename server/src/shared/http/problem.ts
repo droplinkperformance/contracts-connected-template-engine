@@ -27,3 +27,16 @@ export function registerProblemHandlers(app: FastifyInstance): void {
     return sendProblem(reply, request, status, { code, message });
   });
 }
+
+/** The one mapping from stable error codes to HTTP status. */
+export function statusFor(code: string): number {
+  if (code.endsWith('not_found')) return 404;
+  if (code.startsWith('request.')) return 400;
+  if (code.endsWith('_conflict') || code.endsWith('already_approved') || code.endsWith('immutable'))
+    return 409;
+  return 422;
+}
+
+export function sendError(reply: FastifyReply, request: FastifyRequest, error: AppError) {
+  return sendProblem(reply, request, statusFor(error.code), error);
+}
