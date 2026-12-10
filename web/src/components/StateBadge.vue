@@ -1,14 +1,21 @@
 <script setup lang="ts">
-defineProps<{ state: 'draft' | 'ready' }>();
+import { STATE_LABEL, type ContractState } from '../api';
+
+defineProps<{ state: ContractState }>();
+const TONE: Record<ContractState, [string, string]> = {
+  draft: ['border-line2 bg-white text-ink', 'bg-ink'],
+  ready: ['border-green/40 bg-green/10 text-green', 'bg-green'],
+  simulated_sent: ['border-navy/30 bg-navy/5 text-navy', 'bg-navy'],
+};
 </script>
 
 <template>
   <span
     class="inline-flex items-center gap-2 rounded-full border px-2.5 py-0.5 text-[12px]"
-    :class="state === 'ready' ? 'border-green/40 bg-green/10 text-green' : 'border-line2 bg-white text-ink'"
+    :class="TONE[state][0]"
     data-test="state-badge"
   >
-    <span class="h-2 w-2 rounded-full" :class="state === 'ready' ? 'bg-green' : 'bg-ink'" />
-    {{ state === 'ready' ? 'Ready' : 'Draft' }}
+    <span class="h-2 w-2 rounded-full" :class="TONE[state][1]" />
+    {{ STATE_LABEL[state] }}
   </span>
 </template>

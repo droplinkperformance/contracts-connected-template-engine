@@ -9,6 +9,7 @@ import { registerProblemHandlers } from './shared/http/problem.ts';
 import { composeHandlers, fileAdapters, type Adapters } from './composition-root.ts';
 import { registerStandardsRoutes } from './standards/http/routes.ts';
 import { registerContractsRoutes } from './contracts/http/routes.ts';
+import { registerDeliveryRoutes } from './delivery/http/routes.ts';
 
 export async function buildApp(
   config: Config,
@@ -35,6 +36,7 @@ export async function buildApp(
   const handlers = composeHandlers(adapters);
   registerStandardsRoutes(app, handlers.standards);
   registerContractsRoutes(app, handlers.contracts);
+  registerDeliveryRoutes(app, handlers.delivery);
 
   if (config.WEB_DIST) {
     const root = resolve(config.WEB_DIST);

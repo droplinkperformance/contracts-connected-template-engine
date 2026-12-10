@@ -2,11 +2,12 @@
 // Ready (screens.md section 5; BR-24a, 25, 44, 49): the contract is ready to send.
 import { onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { api, ApiError, longDate, shortDate, type Review } from '../api';
+import { api, ApiError, longDate, shortDate, type DeliveryView, type Review } from '../api';
 import ActionBar from '../components/ActionBar.vue';
 import StateBadge from '../components/StateBadge.vue';
 import StatusChip from '../components/StatusChip.vue';
 import ConfirmDialog from '../components/ConfirmDialog.vue';
+import SendDialog from '../components/SendDialog.vue';
 import DocumentViewer from '../components/DocumentViewer.vue';
 import { primary, secondary } from '../components/buttons';
 
@@ -15,6 +16,31 @@ const router = useRouter();
 const review = ref<Review | null>(null);
 const failure = ref<string | null>(null);
 const confirmChange = ref(false);
+const delivery = ref<DeliveryView | null>(null);
+const sending = ref(false);
+const showSend = ref(false);
+const sent = () => review.value?.state === 'simulated_sent';
+const lastAttempt = () => delivery.value?.delivery?.attempts.at(-1) ?? null;
+
+async function load() {
+  review.value = await api.get<Review>(`/api/contracts/${props.id}/review`);
+  delivery.value = await api.get<DeliveryView>(`/api/contracts/${props.id}/delivery`);
+}
+
+async function send() {
+  sending.value = true;
+  failure.value = null;
+  try {
+    await api.post(`/api/contracts/${props.id}/send`, { confirmed: true });
+  } catch (e) {
+    failure.value =
+      e instanceof ApiError ? e.message : 'The simulated send failed. The contract is still Ready.';
+  } finally {
+    showSend.value = false;
+    sending.value = false;
+    await load().catch(() => undefined);
+  }
+}
 
 const LEVELS: Array<[string, string]> = [
   ['textual', 'Wording outside the blanks unchanged'],
@@ -26,8 +52,8 @@ const LEVELS: Array<[string, string]> = [
 
 onMounted(async () => {
   try {
-    review.value = await api.get<Review>(`/api/contracts/${props.id}/review`);
-    if (review.value.state !== 'ready') await router.replace({ name: 'review', params: { id: props.id } });
+    await load();
+    if (review.value?.state === 'draft') await router.replace({ name: 'review', params: { id: props.id } });
   } catch (e) {
     failure.value = e instanceof ApiError ? e.message : 'This contract could not be loaded.';
   }
@@ -88,18 +114,43 @@ onMounted(async () => {
       </p>
       <section class="mt-4 min-w-0 overflow-x-auto rounded-xl bg-ground2 p-6" aria-label="Your contract">
         <div class="mx-auto max-w-[860px] overflow-hidden rounded-xl bg-white shadow-sm">
-          <DocumentViewer v-if="review?.state === 'ready'" :url="`/api/contracts/${id}/file`" :layers="[]" />
+          <DocumentViewer
+            v-if="review && review.state !== 'draft'"
+            :url="`/api/contracts/${id}/file`"
+            :layers="[]"
+          />
         </div>
       </section>
     </div>
 
-    <ActionBar v-if="review?.state === 'ready'">
+    <ActionBar v-if="review && review.state !== 'draft'">
       <template #left>
         <span class="font-mono text-[12px]" data-test="file-name">{{ review.fileName }}</span>
+        <span v-if="sent() && lastAttempt()" class="ml-3 text-[13px] text-mu" data-test="delivery-record">
+          Simulated send to {{ delivery?.delivery?.message.to.name }} (fictional) on
+          {{ longDate(lastAttempt()!.at) }} · {{ lastAttempt()!.outcome }} · locked
+        </span>
+        <span
+          v-else-if="lastAttempt()?.outcome === 'failed'"
+          class="ml-3 text-[13px] text-red"
+          data-test="delivery-record"
+          >Last simulated send failed; the contract is still Ready.</span
+        >
       </template>
-      <button type="button" :class="secondary" data-test="change-value" @click="confirmChange = true">
-        Change a value
-      </button>
+      <template v-if="!sent()">
+        <button type="button" :class="secondary" data-test="change-value" @click="confirmChange = true">
+          Change a value
+        </button>
+        <button
+          type="button"
+          :class="secondary"
+          :disabled="!delivery?.draft"
+          data-test="send"
+          @click="showSend = true"
+        >
+          Send (simulated)
+        </button>
+      </template>
       <a
         :href="`/api/contracts/${id}/file`"
         :download="review.fileName ?? undefined"
@@ -109,6 +160,14 @@ onMounted(async () => {
         Download the Word file
       </a>
     </ActionBar>
+
+    <SendDialog
+      v-if="showSend && delivery?.draft"
+      :message="delivery.draft"
+      :busy="sending"
+      @confirm="send"
+      @cancel="showSend = false"
+    />
 
     <ConfirmDialog
       v-if="confirmChange"

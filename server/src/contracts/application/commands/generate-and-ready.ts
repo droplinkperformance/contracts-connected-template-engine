@@ -38,7 +38,7 @@ export class GenerateAndCheckHandler {
     const opts = signal ? { signal } : {};
     const contract = await this.contracts.get(c.contractId, opts);
     if (!contract) return err(appError('contracts.not_found', 'This contract does not exist.'));
-    if (contract.state === 'ready') return ok({ contractId: contract.id });
+    if (contract.state !== 'draft') return ok({ contractId: contract.id }); // Ready, or sent and locked
     const standard = await this.standards.get(contract.standardId, opts);
     if (!standard)
       return err(appError('contracts.standard_not_found', 'The standard of this contract is missing.'));

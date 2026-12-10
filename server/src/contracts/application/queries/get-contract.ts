@@ -33,6 +33,7 @@ export interface ContractView {
   readonly numbersInFiles: ReadonlyArray<{ fileName: string; value: string }>;
   readonly findings: readonly Finding[];
   readonly hasCurrentFile: boolean;
+  readonly simulatedSentAt: string | null;
   /** How computed and confirmed values read in the document (BR-27a, BR-33): shown read-only. */
   readonly readsAs: Readonly<Record<string, string>>;
   readonly standardApprovedAt: string | null;
@@ -91,7 +92,8 @@ export class GetContractHandler {
       proposals: proposalsFor(s, c),
       numbersInFiles: s.detection.terms.find((t) => t.field === 'scope_contract_number')?.valuesByFile ?? [],
       findings: runValueChecks(s, c),
-      hasCurrentFile: c.state === 'ready',
+      hasCurrentFile: c.state !== 'draft',
+      simulatedSentAt: c.simulatedSent?.at ?? null,
       readsAs: readsAs(c),
       standardApprovedAt: s.approval?.approvedAt ?? null,
       preview: planDraftPreview(s, c).placements.map((p) => ({ field: p.field, value: p.value })),

@@ -63,7 +63,8 @@ export interface Contract {
   readonly id: string;
   readonly standardId: string;
   readonly standardFingerprint: string;
-  readonly state: 'draft' | 'ready';
+  /** BR-49: distinct states, never shown as one another. Simulated sent is N2 (D20). */
+  readonly state: 'draft' | 'ready' | 'simulated_sent';
   readonly createdAt: string;
   readonly values: Readonly<Record<string, ContractValue>>;
   readonly sensitive: Readonly<Record<string, { readonly value: string; readonly confirmedAt: string }>>;
@@ -72,6 +73,22 @@ export interface Contract {
   /** Append-only (ADR 0005). The last one is current only while the state is Ready. */
   readonly snapshots: readonly Snapshot[];
   readonly returnedToDraftAt: string | null;
+  /** N2: set once by the simulated send; the contract is then locked (BR-50a). Absent on older records. */
+  readonly simulatedSent?: { readonly at: string; readonly deliveryId: string } | null;
+}
+
+const lockedError = () =>
+  err(appError('contracts.locked', 'This contract was sent (simulated) and is locked. Nothing can change.'));
+
+/** BR-50a: once Simulated sent, nothing changes on the contract. */
+export const isLocked = (contract: Contract): boolean => contract.state === 'simulated_sent';
+
+/** BR-45, BR-50a: only a Ready contract can be sent; afterwards it is locked. */
+export function markSimulatedSent(contract: Contract, deliveryId: string, at: Date): Result<Contract> {
+  if (contract.state === 'simulated_sent') return ok(contract);
+  if (contract.state !== 'ready')
+    return err(appError('contracts.not_ready', 'Only a Ready contract can be sent.'));
+  return ok({ ...contract, state: 'simulated_sent', simulatedSent: { at: at.toISOString(), deliveryId } });
 }
 
 export function createContract(standard: Standard, id: string, at: Date): Result<Contract> {
@@ -117,6 +134,7 @@ export function setValues(
   entries: readonly ValueEntry[],
   at: Date,
 ): Result<Contract> {
+  if (isLocked(contract)) return lockedError();
   const blanks = new Set(blankFields(standard));
   const sensitive = new Set(sensitiveDecisions(standard).map((d) => d.field));
   const values: Record<string, ContractValue> = { ...contract.values };
@@ -176,6 +194,7 @@ export function confirmSensitiveTerm(
   value: string,
   at: Date,
 ): Result<Contract> {
+  if (isLocked(contract)) return lockedError();
   if (!sensitiveDecisions(standard).some((d) => d.field === field)) {
     return err(appError('contracts.not_sensitive', 'This blank is not confirmed on every contract.'));
   }
@@ -195,6 +214,7 @@ export function acknowledgeWarning(
   findingId: string,
   at: Date,
 ): Result<Contract> {
+  if (isLocked(contract)) return lockedError();
   const finding = runValueChecks(standard, contract).find((f) => f.id === findingId);
   if (!finding) return err(appError('contracts.finding_not_found', 'This problem is no longer there.'));
   if (finding.severity !== 'warning')

@@ -100,7 +100,10 @@ const proposalPending = computed(
     ),
 );
 const noticesToSigner = computed(() => contract.value?.values[NOTICE]?.origin === 'same_as_signer');
-const locked = computed(() => contract.value?.state === 'ready' && !unlocked.value);
+// BR-50a: a sent contract is locked for good; a Ready one only until she chooses to change a value.
+const locked = computed(
+  () => contract.value?.state === 'simulated_sent' || (contract.value?.state === 'ready' && !unlocked.value),
+);
 const readableOf = (field: string, value: string) =>
   readableValue(fields.value.find((f) => f.field === field)?.type ?? 'text', value);
 const labelOf = (field: string | null) => fields.value.find((f) => f.field === field)?.label ?? '';

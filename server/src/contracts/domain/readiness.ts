@@ -88,7 +88,7 @@ export function markReady(
   contract: Contract,
   input: { reviewed: boolean; at: Date },
 ): Result<Contract> {
-  if (contract.state === 'ready') return ok(contract);
+  if (contract.state !== 'draft') return ok(contract); // already Ready, or sent and locked (BR-50a)
   const r = readiness(standard, contract);
   if (!r.current || !r.generated) {
     if (r.current && contract.generation?.fileFindings.length) {

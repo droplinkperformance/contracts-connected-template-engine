@@ -70,7 +70,7 @@ export interface Placement {
 
 export interface Review {
   id: string;
-  state: 'draft' | 'ready';
+  state: ContractState;
   findings: Finding[];
   mustFix: number;
   toAcknowledge: number;
@@ -156,7 +156,7 @@ export interface StandardSummary {
 
 export interface ContractSummary {
   id: string;
-  state: 'draft' | 'ready';
+  state: ContractState;
   createdAt: string;
   subcontractor: string;
   number: string;
@@ -230,7 +230,7 @@ export interface NoteProposal {
 export interface ContractView {
   id: string;
   standardId: string;
-  state: 'draft' | 'ready';
+  state: ContractState;
   returnedToDraftAt: string | null;
   fields: ContractField[];
   values: Record<string, ContractValue>;
@@ -239,6 +239,7 @@ export interface ContractView {
   numbersInFiles: Array<{ fileName: string; value: string }>;
   findings: Finding[];
   hasCurrentFile: boolean;
+  simulatedSentAt: string | null;
   readsAs: Record<string, string>;
   standardApprovedAt: string | null;
   /** What each blank reads in the Deal preview: this contract's value, or `[Label]` while it is empty. */
@@ -248,3 +249,27 @@ export interface ContractView {
 /** Today in the user's time zone, as an ISO date (YYYY-MM-DD). */
 export const todayIso = (now = new Date()) =>
   `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
+/** BR-49: distinct states, never shown as one another. */
+export type ContractState = 'draft' | 'ready' | 'simulated_sent';
+export const STATE_LABEL: Record<ContractState, string> = {
+  draft: 'Draft',
+  ready: 'Ready',
+  simulated_sent: 'Simulated sent',
+};
+
+/** N2: the simulated delivery (BR-45, 46, 48a). */
+export interface DeliveryMessage {
+  to: { name: string; email: string; fictional: true };
+  subject: string;
+  body: string;
+  attachment: { fileId: string; fileName: string };
+}
+export interface DeliveryView {
+  draft: DeliveryMessage | null;
+  delivery: {
+    id: string;
+    message: DeliveryMessage;
+    attempts: Array<{ at: string; outcome: 'delivered' | 'failed'; detail: string }>;
+  } | null;
+}

@@ -43,6 +43,16 @@ import {
 } from './contracts/application/queries/review.ts';
 import { ProposeFromNotesHandler } from './contracts/application/queries/propose-from-notes.ts';
 
+import type { DeliveryRepository, EmailProvider } from './delivery/application/ports.ts';
+import {
+  ContractsForDelivery,
+  FileDeliveryRepository,
+  OutboxEmailProvider,
+} from './delivery/infrastructure/adapters.ts';
+import { SendContractHandler } from './delivery/application/send-contract/send-contract.ts';
+import { GetDeliveryHandler } from './delivery/application/get-delivery/get-delivery.ts';
+import type { DeliveryHandlers } from './delivery/http/routes.ts';
+
 export interface Adapters {
   readonly files: FileStore;
   readonly standards: StandardRepository;
@@ -50,6 +60,8 @@ export interface Adapters {
   readonly writer: DocumentWriter;
   readonly clock: Clock;
   readonly ids: IdGenerator;
+  readonly deliveries: DeliveryRepository;
+  readonly email: EmailProvider;
 }
 
 export const fileAdapters = (config: Config): Adapters => ({
@@ -59,11 +71,18 @@ export const fileAdapters = (config: Config): Adapters => ({
   writer: directWriter,
   clock: { now: () => new Date() },
   ids: { next: () => randomUUID() },
+  deliveries: new FileDeliveryRepository(config.DATA_DIR),
+  email: new OutboxEmailProvider(config.DATA_DIR),
 });
 
 /** The one place where adapters meet handlers. */
-export function composeHandlers(a: Adapters): { standards: StandardsHandlers; contracts: ContractsHandlers } {
+export function composeHandlers(a: Adapters): {
+  standards: StandardsHandlers;
+  contracts: ContractsHandlers;
+  delivery: DeliveryHandlers;
+} {
   const approved = new ApprovedStandardsFromRepository(a.standards);
+  const sendable = new ContractsForDelivery(a.contracts, a.clock);
   return {
     standards: {
       importFiles: new ImportFilesHandler(a.files),
@@ -89,6 +108,10 @@ export function composeHandlers(a: Adapters): { standards: StandardsHandlers; co
       getFile: new GetContractFileHandler(a.contracts, approved, a.files),
       getDraft: new GetDraftPreviewHandler(a.contracts, approved, a.files, a.writer),
       proposeFromNotes: new ProposeFromNotesHandler(a.contracts, approved),
+    },
+    delivery: {
+      send: new SendContractHandler(sendable, a.deliveries, a.email, a.clock, a.ids),
+      getDelivery: new GetDeliveryHandler(sendable, a.deliveries),
     },
   };
 }

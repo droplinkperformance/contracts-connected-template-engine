@@ -3,6 +3,7 @@ import type { Adapters } from '../../src/composition-root.ts';
 import type { FileStore, StoredFile } from '../../src/shared/ports.ts';
 import { InMemoryStandardRepository } from '../../src/standards/infrastructure/standard-repositories.ts';
 import { directWriter, InMemoryContractRepository } from '../../src/contracts/infrastructure/adapters.ts';
+import { InMemoryDeliveryRepository, MemoryOutbox } from '../../src/delivery/infrastructure/adapters.ts';
 
 export class InMemoryFileStore implements FileStore {
   readonly items = new Map<string, StoredFile>();
@@ -25,5 +26,7 @@ export function memoryAdapters(now = new Date('2026-12-10T14:00:00Z')): Adapters
     writer: directWriter,
     clock: { now: () => now },
     ids: { next: () => `id-${++n}` },
+    deliveries: new InMemoryDeliveryRepository(),
+    email: new MemoryOutbox(),
   };
 }

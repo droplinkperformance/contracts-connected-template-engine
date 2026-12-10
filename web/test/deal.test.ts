@@ -67,6 +67,7 @@ const contract = (over: Partial<ContractView> = {}): ContractView => ({
     },
   ],
   hasCurrentFile: false,
+  simulatedSentAt: null,
   readsAs: {},
   standardApprovedAt: '2026-12-10T10:00:00Z',
   preview: [
@@ -400,6 +401,56 @@ describe('Ready', () => {
     await flushPromises();
     expect(router.currentRoute.value.name).toBe('deal');
     expect(router.currentRoute.value.query.change).toBe('1');
+  });
+
+  const message = {
+    to: { name: 'Luis Ferreira', email: 'luis.ferreira@bayside-concrete-co.example', fictional: true },
+    subject: 'Subcontract X for signature',
+    body: 'Hello Luis Ferreira',
+    attachment: { fileId: 'f1', fileName: 'Subcontract X - Y.docx' },
+  };
+
+  it('should send only after she confirms the fictional recipient, message and attachment (N2)', async () => {
+    const calls = serve({
+      '/api/contracts/c1/review': review,
+      '/api/contracts/c1/delivery': { draft: message, delivery: null },
+    });
+    const { w } = await mountPage(ReadyPage);
+    await w.get('[data-test=send]').trigger('click');
+
+    const dialog = w.get('[data-test=send-dialog]');
+    expect(dialog.get('[data-test=send-to]').text()).toContain('luis.ferreira@bayside-concrete-co.example');
+    expect(dialog.get('[data-test=send-to]').text()).toContain('Fictional');
+    expect(dialog.get('[data-test=send-attachment]').text()).toBe('Subcontract X - Y.docx');
+    expect(dialog.text()).toContain('No email leaves this computer');
+    expect(calls.filter(([m]) => m === 'POST')).toEqual([]);
+
+    await dialog.get('[data-test=send-confirm]').trigger('click');
+    await flushPromises();
+    expect(calls.filter(([m]) => m === 'POST')).toEqual([
+      ['POST', '/api/contracts/c1/send', { confirmed: true }],
+    ]);
+  });
+
+  it('should show Simulated sent, the recorded delivery and keep the download, with no way to change it', async () => {
+    serve({
+      '/api/contracts/c1/review': { ...review, state: 'simulated_sent' },
+      '/api/contracts/c1/delivery': {
+        draft: null,
+        delivery: {
+          id: 'd1',
+          message,
+          attempts: [{ at: '2026-12-10T15:00:00Z', outcome: 'delivered', detail: 'outbox' }],
+        },
+      },
+    });
+    const { w } = await mountPage(ReadyPage);
+    expect(w.get('[data-test=state-badge]').text()).toBe('Simulated sent');
+    expect(w.get('[data-test=delivery-record]').text()).toContain('Luis Ferreira (fictional)');
+    expect(w.get('[data-test=delivery-record]').text()).toContain('delivered');
+    expect(w.find('[data-test=change-value]').exists()).toBe(false);
+    expect(w.find('[data-test=send]').exists()).toBe(false);
+    expect(w.get('[data-test=download]').attributes('href')).toBe('/api/contracts/c1/file');
   });
 });
 

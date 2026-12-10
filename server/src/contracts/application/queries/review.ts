@@ -117,7 +117,7 @@ export class GetReviewHandler {
       previewAvailable: !!g?.fileId,
       aiProposed: false,
       generatedAt: g?.generatedAt ?? null,
-      readyAt: c.state === 'ready' ? (c.snapshots.at(-1)?.at ?? null) : null,
+      readyAt: c.state !== 'draft' ? (c.snapshots.at(-1)?.at ?? null) : null,
       signatureDates: 'left empty for signing',
     });
   }
@@ -144,7 +144,8 @@ export class GetContractFileHandler {
     const c = await this.contracts.get(q.contractId, opts);
     if (!c) return err(appError('contracts.not_found', 'This contract does not exist.'));
     let fileId: string | null = null;
-    if (q.which === 'current') fileId = c.state === 'ready' ? (c.snapshots.at(-1)?.fileId ?? null) : null;
+    // BR-44: the Ready file stays downloadable after the simulated send.
+    if (q.which === 'current') fileId = c.state !== 'draft' ? (c.snapshots.at(-1)?.fileId ?? null) : null;
     else {
       const s = await this.standards.get(c.standardId, opts);
       fileId = s && readiness(s, c).current ? (c.generation?.fileId ?? null) : null;

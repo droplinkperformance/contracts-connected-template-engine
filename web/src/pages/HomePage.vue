@@ -106,7 +106,7 @@ async function startContract() {
         <ul v-else>
           <li v-for="c in contracts" :key="c.id" class="border-b border-line last:border-b-0">
             <RouterLink
-              :to="{ name: c.state === 'ready' ? 'ready' : 'deal', params: { id: c.id } }"
+              :to="{ name: c.state === 'draft' ? 'deal' : 'ready', params: { id: c.id } }"
               class="flex items-center gap-4 px-5 py-3 hover:bg-ground"
               data-test="contract"
             >

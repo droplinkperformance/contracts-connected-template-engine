@@ -2,7 +2,7 @@
 // Merged Review screen: checks + summary of changes + final confirmation (docs/design/screens.md section 4).
 import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { api, ApiError, shortDate, type Finding, type Review } from '../api';
+import { api, ApiError, shortDate, STATE_LABEL, type Finding, type Review } from '../api';
 import StatusChip from '../components/StatusChip.vue';
 import DocumentViewer from '../components/DocumentViewer.vue';
 
@@ -58,7 +58,7 @@ const canConfirm = computed(() => !!review.value?.canMarkReady && reviewed.value
 const leftText = computed(() => {
   const r = review.value;
   if (!r) return '';
-  if (r.state === 'ready') return 'This contract is Ready.';
+  if (r.state !== 'draft') return `This contract is ${STATE_LABEL[r.state]}.`;
   if (r.mustFix) return `${r.mustFix} must fix`;
   if (r.toAcknowledge) return `${r.toAcknowledge} to acknowledge`;
   if (!r.fileCheck.passed) return 'The file check must pass';
@@ -133,11 +133,11 @@ onMounted(async () => {
         <span
           v-if="review"
           class="flex items-center gap-2 rounded-full px-3 py-1 text-[13px]"
-          :class="review.state === 'ready' ? 'bg-green/10 text-green' : 'bg-ink/5 text-ink'"
+          :class="review.state === 'draft' ? 'bg-ink/5 text-ink' : 'bg-green/10 text-green'"
           data-test="state"
         >
-          <span class="h-2 w-2 rounded-full" :class="review.state === 'ready' ? 'bg-green' : 'bg-mu2'" />
-          {{ review.state === 'ready' ? 'Ready' : 'Draft' }}
+          <span class="h-2 w-2 rounded-full" :class="review.state === 'draft' ? 'bg-mu2' : 'bg-green'" />
+          {{ STATE_LABEL[review.state] }}
         </span>
         <span v-if="review && !loading" class="flex items-center gap-3 text-[13px]" data-test="counts">
           <template v-if="review.mustFix || review.toAcknowledge">
