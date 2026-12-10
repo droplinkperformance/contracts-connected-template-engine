@@ -322,9 +322,10 @@ counted differently, the remaining phases keep the same proportions.
 |---|---|---|
 | 1 Discovery | 135 min (closing now) | This plan, `discovery.md`, two commits |
 | 2 Architecture and technology | 40 min (was 25) | Spike 15, decision proposal 10, ADRs and overview 15 |
-| 3 Design and screens | 25 min | Must screens only |
-| 4 Plan and implementation | 110 min (was 125) | 10 plan, 90 Must built and validated, 10 Next (was 25) |
-| 5 Review, QA, delivery | 50 min | 10 review, 15 QA with the timed run and the manual open, 10 final `PRODUCT.md` and README, 10 AI history export and Bayside file, 5 margin |
+| 3 Design and screens | 25 min (used about 55) | Four wireframes (content and rules), three frames in the new visual direction, `docs/design/screens.md` |
+| 4 Plan and implementation | 87 min (was 99, 110, earlier 125) | 9 plan (was 10), 78 Must built and validated (was 90; same Must scope, ADR 0001 sacrifice list applied), 0 Next (was 10, earlier 25) |
+| 5 Review, QA, delivery | 45 min (was 50) | 10 review, 15 QA with the timed run and the manual open, 10 final `PRODUCT.md` and README, 10 AI history export and Bayside file, 0 margin (was 5) |
+| **Total** | **about 362 min (box 360)** | Declared overrun of about 2 minutes, to be stated in `PRODUCT.md` with the reason; phases 1 and 2 counted at budget |
 
 Cut-off in phase 4: no Next item starts before every Must acceptance criterion passes. No new Next item
 starts after minute 105 of phase 4, or once five hours have elapsed in total, whichever comes first. A Next
@@ -334,6 +335,26 @@ Change made in phase 2 (user decision): 15 minutes moved from the Next allowance
 a spike on the Word files before the architecture decisions. The technical backlog in
 `docs/architecture/overview.md` (T1 to T4) comes after the Must scope and follows the same cut-off rule;
 phase 4 decides how it interleaves with N1 to N10.
+
+Change made in phase 3 (user decision): phase 3 ran from about 10:02 (last phase 2 commit at 10:01) to about
+10:38 local time, roughly 36 minutes against 25. The user capped the phase at 35 minutes and cut its scope
+twice to hold it: four Figma frames instead of twelve, then no restyled Figma frame (the visual direction is
+specified in `docs/design/screens.md` instead). The user ruled that the overrun is not taken from Must time or
+from phase 5, so the 11 minutes come from phase 4: the whole Next allowance (10 minutes) and 1 minute of planning
+time. With this, no Next item fits in the planned budget; N1 to N3 start only if Must finishes early, under the
+same cut-off rule. Phase 4 also builds the merged Review screen first and gets a screenshot approved before the
+other screens (`docs/design/screens.md`, section 4).
+
+Second change in phase 3 (user decisions, 10:38 to about 10:57): after review the user asked for the merged
+Review screen and then two more screens (Review the blanks, Fill in the deal) drawn in Figma in the visual
+direction taken from contractsconnected.com. About 19 more minutes, funded in this order, as decided by the
+user: (1) the sacrifice list already agreed in ADR 0001 is applied now instead of under pressure: no OpenAPI,
+no shadcn-vue, and the Playwright happy path replaced by the HTTP-level happy path; the setup time this frees
+is estimated at 12 minutes (inferred: about 8 for Playwright, about 4 for shadcn-vue, none for OpenAPI, which
+was only "if nearly free"); no Must rule or feature is cut; (2) the 5-minute phase 5 margin; (3) the remaining
+about 2 minutes are a declared overrun of the six-hour box (the brief says "about 6 hours"), to be stated in
+`PRODUCT.md`. QA and the phase 5 code review are not touched. The earlier acceptance of about 6 minutes from
+Must time is superseded by this funding.
 
 ## Constraints for later phases
 

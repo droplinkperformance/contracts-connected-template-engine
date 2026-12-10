@@ -45,5 +45,10 @@ Option 1.
   Order of sacrifice if Must is at risk: OpenAPI and shadcn-vue are not started; the Playwright path gives
   way to the HTTP-level happy path of the test strategy; ESLint keeps the recommended preset plus the
   import-boundary rule. The compose command stays.
+- Applied in phase 3 (2026-12-10, user decision): the first steps of the sacrifice list are taken now, not
+  under pressure, to fund the phase 3 screens: no OpenAPI, no shadcn-vue, and the HTTP-level happy path
+  replaces the Playwright path. About 12 setup minutes (inferred) move from phase 4 to phase 3; no Must rule or
+  feature is cut. The end-to-end check in phase 5 QA is the HTTP-level path plus the timed manual run.
+  See the time budget in `docs/product/discovery.md`.
 - The container carries neither LibreOffice nor the SuperDoc SDK's native binary (ADR 0003).
 - TypeScript 7 is not used until `typescript-eslint` supports it.
