@@ -29,6 +29,7 @@ const ORIGIN: Record<string, string> = {
   computed: 'worked out from the amount',
   same_as_signer: 'same as the signer, confirmed by you',
   confirmed: 'confirmed by you',
+  from_notes: 'from your notes, confirmed by you',
 };
 
 const problems = computed(() => {

@@ -10,6 +10,7 @@ import {
   todayIso,
   type ContractField,
   type ContractView,
+  type NoteProposal,
   type StandardView,
 } from '../api';
 import PageHeader from '../components/PageHeader.vue';
@@ -18,6 +19,7 @@ import StateBadge from '../components/StateBadge.vue';
 import AlsoInPill from '../components/AlsoInPill.vue';
 import ConfirmDialog from '../components/ConfirmDialog.vue';
 import DocumentViewer, { type HighlightLayer } from '../components/DocumentViewer.vue';
+import NotesPanel from '../components/NotesPanel.vue';
 import { link, mono, primary, secondary } from '../components/buttons';
 
 const props = defineProps<{ id: string }>();
@@ -117,10 +119,11 @@ const termsByField = computed(() => {
 // moves to another section, so the page does not reload the document under her while she types.
 const previewVersion = ref(0);
 const shownPreview = ref<ContractView['preview']>([]);
-watch(section, () => {
+function refreshPreview() {
   shownPreview.value = contract.value?.preview ?? [];
   previewVersion.value++;
-});
+}
+watch(section, refreshPreview);
 const layers = computed<HighlightLayer[]>(() =>
   shownPreview.value.map(({ field, value }) => {
     const capitals = termsByField.value.get(field)?.capitals ?? false;
@@ -197,6 +200,20 @@ function saveField(f: ContractField) {
   return save(() =>
     api.put(`/api/contracts/${props.id}/values`, { values: [{ field: f.field, value, origin: 'typed' }] }),
   );
+}
+
+async function useNotes(chosen: NoteProposal[]) {
+  await save(() =>
+    api.put(`/api/contracts/${props.id}/values`, {
+      values: chosen.map((p) => ({
+        field: p.field,
+        value: p.value,
+        origin: 'from_notes',
+        sourceText: p.source,
+      })),
+    }),
+  );
+  refreshPreview();
 }
 
 const useProposals = () =>
@@ -329,6 +346,7 @@ onMounted(async () => {
       </section>
 
       <aside v-if="contract" class="grid content-start gap-4">
+        <NotesPanel :contract-id="contract.id" :label-of="labelOf" :disabled="locked" @use="useNotes" />
         <nav aria-label="Sections">
           <p :class="mono">Sections</p>
           <ul class="mt-2 grid gap-1.5">

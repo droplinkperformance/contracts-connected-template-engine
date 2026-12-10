@@ -85,7 +85,11 @@ function serve(routes: Record<string, unknown>) {
     vi.fn(async (url: string, init?: RequestInit) => {
       const method = init?.method ?? 'GET';
       calls.push([method, url, init?.body ? JSON.parse(String(init.body)) : undefined]);
-      return { ok: true, status: 200, json: async () => (method === 'GET' ? routes[url] : {}) };
+      return {
+        ok: true,
+        status: 200,
+        json: async () => routes[`${method} ${url}`] ?? (method === 'GET' ? routes[url] : {}),
+      };
     }),
   );
   return calls;
@@ -114,6 +118,63 @@ afterEach(() => {
 });
 
 describe('Fill in the deal', () => {
+  it('should use only the note proposals she ticks, each sent with the text it came from', async () => {
+    const calls = serve({
+      '/api/contracts/c1': contract(),
+      '/api/standards/s1': standard,
+      'POST /api/contracts/c1/notes/proposals': {
+        proposals: [
+          {
+            field: 'selling_company_name',
+            value: 'Bayside Concrete Co.',
+            source: 'Bayside Concrete Co. for the X project.',
+            current: null,
+          },
+          {
+            field: 'effective_date',
+            value: '2026-06-22',
+            source: 'Effective: June 22, 2026.',
+            current: null,
+          },
+        ],
+      },
+    });
+    const { w } = await mountPage(DealPage);
+    await w.get('[data-test=notes-open]').trigger('click');
+    await w
+      .get('[data-test=notes-text]')
+      .setValue('Bayside Concrete Co. for the X project. Effective: June 22, 2026.');
+    await w.get('[data-test=notes-find]').trigger('click');
+    await flushPromises();
+
+    expect(w.findAll('[data-test=notes-proposal]')).toHaveLength(2);
+    expect(w.text()).toContain('from “Effective: June 22, 2026.”');
+    expect((w.get('[data-test=notes-tick-effective_date]').element as HTMLInputElement).checked).toBe(false);
+    expect(w.get('[data-test=notes-use]').attributes('disabled')).toBeDefined();
+    expect(calls.filter(([m]) => m === 'PUT')).toEqual([]);
+
+    await w.get('[data-test=notes-tick-selling_company_name]').setValue(true);
+    await w.get('[data-test=notes-use]').trigger('click');
+    await flushPromises();
+
+    expect(calls.filter(([m]) => m === 'PUT')).toEqual([
+      [
+        'PUT',
+        '/api/contracts/c1/values',
+        {
+          values: [
+            {
+              field: 'selling_company_name',
+              value: 'Bayside Concrete Co.',
+              origin: 'from_notes',
+              sourceText: 'Bayside Concrete Co. for the X project.',
+            },
+          ],
+        },
+      ],
+    ]);
+  });
+
   it('should preview this contract with blank labels and never the baseline company values', async () => {
     const palmetto = {
       id: 's1',

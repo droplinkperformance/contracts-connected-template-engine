@@ -11,12 +11,14 @@ import {
   sensitiveDecisions,
 } from './values.ts';
 
-export type Origin = 'typed' | 'reused_from_file' | 'same_as_signer';
+export type Origin = 'typed' | 'reused_from_file' | 'same_as_signer' | 'from_notes';
 
 export interface ContractValue {
   readonly value: string;
   readonly origin: Origin;
   readonly sourceFile: string | null;
+  /** BR-27b: the piece of her pasted notes a confirmed proposal came from. */
+  readonly sourceText?: string;
 }
 
 export interface ValueEntry {
@@ -24,6 +26,7 @@ export interface ValueEntry {
   readonly value: string;
   readonly origin: Origin;
   readonly sourceFile?: string;
+  readonly sourceText?: string;
 }
 
 export interface Acknowledgement {
@@ -145,6 +148,19 @@ export function setValues(
         );
       }
       values[e.field] = { value: fromFile.value, origin: 'reused_from_file', sourceFile: fromFile.fileName };
+      continue;
+    }
+    if (e.origin === 'from_notes') {
+      if (!e.sourceText?.trim() || !e.value.trim())
+        return err(
+          appError('contracts.invalid_origin', 'A value from your notes needs the text it came from.'),
+        );
+      values[e.field] = {
+        value: e.value.trim(),
+        origin: 'from_notes',
+        sourceFile: null,
+        sourceText: e.sourceText.trim(),
+      };
       continue;
     }
     values[e.field] = { value: e.value.trim(), origin: 'typed', sourceFile: null };

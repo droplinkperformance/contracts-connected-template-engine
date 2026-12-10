@@ -17,6 +17,7 @@ import type {
   GetDraftPreviewHandler,
   GetReviewHandler,
 } from '../application/queries/review.ts';
+import type { ProposeFromNotesHandler } from '../application/queries/propose-from-notes.ts';
 
 export interface ContractsHandlers {
   readonly createContract: CreateContractHandler;
@@ -30,6 +31,7 @@ export interface ContractsHandlers {
   readonly getReview: GetReviewHandler;
   readonly getFile: GetContractFileHandler;
   readonly getDraft: GetDraftPreviewHandler;
+  readonly proposeFromNotes: ProposeFromNotesHandler;
 }
 
 const invalid = { code: 'request.invalid', message: 'Invalid request.' };
@@ -40,14 +42,16 @@ const ValuesBody = z.object({
       z.object({
         field: z.string().min(1).max(100),
         value: z.string().max(5000),
-        origin: z.enum(['typed', 'reused_from_file', 'same_as_signer']),
+        origin: z.enum(['typed', 'reused_from_file', 'same_as_signer', 'from_notes']),
         sourceFile: z.string().max(300).optional(),
+        sourceText: z.string().max(1000).optional(),
       }),
     )
     .min(1)
     .max(50),
 });
 const SensitiveBody = z.object({ value: z.string().min(1).max(10) });
+const NotesBody = z.object({ text: z.string().min(1).max(5000) });
 const AckBody = z.object({ findingId: z.string().min(1).max(200) });
 const ReadyBody = z.object({ reviewed: z.boolean() });
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
@@ -115,6 +119,14 @@ export function registerContractsRoutes(app: FastifyInstance, h: ContractsHandle
 
   app.get<{ Params: { id: string } }>('/api/contracts/:id/review', async (request, reply) => {
     const r = await h.getReview.execute({ contractId: request.params.id });
+    return r.ok ? r.value : sendError(reply, request, r.error);
+  });
+
+  // A query with a body: the notes are too long for a URL and must not end up in logs. Nothing is stored.
+  app.post<{ Params: { id: string } }>('/api/contracts/:id/notes/proposals', async (request, reply) => {
+    const body = NotesBody.safeParse(request.body);
+    if (!body.success) return sendProblem(reply, request, 400, invalid);
+    const r = await h.proposeFromNotes.execute({ contractId: request.params.id, text: body.data.text });
     return r.ok ? r.value : sendError(reply, request, r.error);
   });
 

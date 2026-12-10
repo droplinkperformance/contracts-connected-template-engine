@@ -311,3 +311,85 @@ describe('views for the Standard and Deal screens', () => {
     expect(view.preview).toContainEqual({ field: 'retainage_percentage', value: 'five percent (5%)' });
   });
 });
+
+describe('paste deal notes (N1, BR-27b, BR-04)', () => {
+  const BRIEF_NOTES =
+    'Bayside Concrete Co. for the Lakewood Elementary School Addition project. Scope: concrete foundations and slab on grade. Contract sum: $638,000. Start: July 13, 2026. Completion: November 20, 2026. Signer: Luis Ferreira, Owner. Address: 5100 Gandy Blvd, Tampa, FL 33611. License: CGC1533310.';
+
+  async function newContract(app: FastifyInstance) {
+    const standardId = await approveStandard(app);
+    return (await app.inject({ method: 'POST', url: '/api/contracts', payload: { standardId } })).json()
+      .contractId as string;
+  }
+
+  it('should propose values with their source text and change nothing until she confirms', async () => {
+    const app = await newApp();
+    const id = await newContract(app);
+
+    const r = await app.inject({
+      method: 'POST',
+      url: `/api/contracts/${id}/notes/proposals`,
+      payload: { text: BRIEF_NOTES },
+    });
+
+    expect(r.statusCode).toBe(200);
+    const proposals = r.json().proposals as Array<{ field: string; value: string; source: string }>;
+    expect(proposals.map((p) => p.field).sort()).toEqual(
+      [
+        'project_estimated_end_date',
+        'project_estimated_start_date',
+        'project_name',
+        'scope_amount',
+        'scope_description',
+        'selling_company_default_signer_name',
+        'selling_company_default_signer_title',
+        'selling_company_issuing_office_address',
+        'selling_company_license_number',
+        'selling_company_name',
+      ].sort(),
+    );
+    expect(proposals.find((p) => p.field === 'scope_amount')).toMatchObject({
+      value: '638000.00',
+      source: 'Contract sum: $638,000.',
+    });
+    const view = (await app.inject({ method: 'GET', url: `/api/contracts/${id}` })).json();
+    expect(view.values).toEqual({});
+    expect(view.values.effective_date).toBeUndefined();
+  });
+
+  it('should record a confirmed proposal as from her notes, with the text it came from', async () => {
+    const app = await newApp();
+    const id = await newContract(app);
+    const ok = await call(app, id).set([
+      {
+        field: 'selling_company_license_number',
+        value: 'CGC1533310',
+        origin: 'from_notes',
+        sourceText: 'License: CGC1533310.',
+      },
+    ]);
+    expect(ok.statusCode).toBe(200);
+    const view = (await app.inject({ method: 'GET', url: `/api/contracts/${id}` })).json();
+    expect(view.values.selling_company_license_number).toMatchObject({
+      value: 'CGC1533310',
+      origin: 'from_notes',
+      sourceText: 'License: CGC1533310.',
+    });
+
+    const missing = await call(app, id).set([
+      { field: 'selling_company_license_number', value: 'X', origin: 'from_notes' },
+    ]);
+    expect(missing.json().code).toBe('contracts.invalid_origin');
+  });
+
+  it('should refuse empty notes as an invalid request', async () => {
+    const app = await newApp();
+    const id = await newContract(app);
+    const r = await app.inject({
+      method: 'POST',
+      url: `/api/contracts/${id}/notes/proposals`,
+      payload: { text: '' },
+    });
+    expect(r.statusCode).toBe(400);
+  });
+});

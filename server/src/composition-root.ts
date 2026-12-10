@@ -41,6 +41,7 @@ import {
   GetDraftPreviewHandler,
   GetReviewHandler,
 } from './contracts/application/queries/review.ts';
+import { ProposeFromNotesHandler } from './contracts/application/queries/propose-from-notes.ts';
 
 export interface Adapters {
   readonly files: FileStore;
@@ -87,6 +88,7 @@ export function composeHandlers(a: Adapters): { standards: StandardsHandlers; co
       getReview: new GetReviewHandler(a.contracts, approved),
       getFile: new GetContractFileHandler(a.contracts, approved, a.files),
       getDraft: new GetDraftPreviewHandler(a.contracts, approved, a.files, a.writer),
+      proposeFromNotes: new ProposeFromNotesHandler(a.contracts, approved),
     },
   };
 }

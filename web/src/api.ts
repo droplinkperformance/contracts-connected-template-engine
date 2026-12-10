@@ -183,8 +183,17 @@ export interface ContractField {
 
 export interface ContractValue {
   value: string;
-  origin: 'typed' | 'reused_from_file' | 'same_as_signer';
+  origin: 'typed' | 'reused_from_file' | 'same_as_signer' | 'from_notes';
   sourceFile: string | null;
+  sourceText?: string;
+}
+
+/** N1: a value read from her pasted notes, with the text it came from. Used only once she ticks it. */
+export interface NoteProposal {
+  field: string;
+  value: string;
+  source: string;
+  current: string | null;
 }
 
 export interface ContractView {
