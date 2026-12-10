@@ -1,5 +1,5 @@
 # 0004 — Phase 4 build: Must (P0) journey in vertical slices
-Status: Approved (2026-12-10, user, with three changes: degradation order, test dependencies, rest as written)
+Status: Done (2026-12-10 15:30; handoff in `docs/handoff/0004-phase4-to-phase5.md`). Approved 2026-12-10 by the user, with three changes: degradation order, test dependencies, rest as written
 
 ## Mission
 Build the P0 journey from `docs/product/discovery.md` (Must, AC-M1 to AC-M12) as ordered vertical slices.
@@ -70,11 +70,12 @@ were planning assumptions derived from the budget, not a missed deadline. Planne
 | Checkpoint | Planned (assumption) | Actual |
 |---|---|---|
 | Plan approved | 11:12 | 11:12 |
-| Slice 1 done (incl. /project-setup) | 11:35 | |
+| Slice 1 done (incl. /project-setup) | 11:35 | 11:43 (`37cf9cb`) |
 | Slices 2-3 | 11:52 | 11:53 (`ed995b5`) |
 | Slices 4-5 | 12:10 | 12:04 (`a267dfd`) |
-| Slice 6 screenshot | 12:16 | 14:29 |
-| Slices 7-8 | 12:26 | |
+| Slice 6 screenshot | 12:16 | 14:29 (commit `3d4d7b1` 14:36) |
+| Slices 7-8 | 12:26 | 14:54 (`b4145d0`, `56621e3`) |
+| Journey fixes, N1 (approved by the user) | — | 15:28 (`f6b0d82`..`659f78f`) |
 
 Time budget in force (user-confirmed, 14:35):
 | Checkpoint | Time | Rule |
