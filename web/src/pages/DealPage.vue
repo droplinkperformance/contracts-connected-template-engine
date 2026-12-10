@@ -7,6 +7,7 @@ import {
   api,
   ApiError,
   longDate,
+  readableValue,
   todayIso,
   type ContractField,
   type ContractView,
@@ -100,6 +101,8 @@ const proposalPending = computed(
 );
 const noticesToSigner = computed(() => contract.value?.values[NOTICE]?.origin === 'same_as_signer');
 const locked = computed(() => contract.value?.state === 'ready' && !unlocked.value);
+const readableOf = (field: string, value: string) =>
+  readableValue(fields.value.find((f) => f.field === field)?.type ?? 'text', value);
 const labelOf = (field: string | null) => fields.value.find((f) => f.field === field)?.label ?? '';
 
 const termsByField = computed(() => {
@@ -347,7 +350,13 @@ onMounted(async () => {
       </section>
 
       <aside v-if="contract" class="grid content-start gap-4">
-        <NotesPanel :contract-id="contract.id" :label-of="labelOf" :disabled="locked" @use="useNotes" />
+        <NotesPanel
+          :contract-id="contract.id"
+          :label-of="labelOf"
+          :readable="readableOf"
+          :disabled="locked"
+          @use="useNotes"
+        />
         <nav aria-label="Sections">
           <p :class="mono">Sections</p>
           <ul class="mt-2 grid gap-1.5">

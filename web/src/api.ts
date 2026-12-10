@@ -165,6 +165,37 @@ export interface ContractSummary {
 export const longDate = (iso: string) =>
   new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 
+const MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+const DOLLARS = new Intl.NumberFormat('en-US', {
+  style: 'currency',
+  currency: 'USD',
+  minimumFractionDigits: 2,
+});
+
+/**
+ * BR-02: a stored value as Renee writes it: "2026-07-13" -> "July 13, 2026", "638000.00" -> "$638,000.00".
+ * The date is read from its parts, never through Date, so no time zone can shift the day. Other values unchanged.
+ */
+export function readableValue(type: string, value: string): string {
+  const date = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (type === 'date' && date) return `${MONTHS[Number(date[2]) - 1]} ${Number(date[3])}, ${date[1]}`;
+  if (type === 'currency' && /^\d+(\.\d{1,2})?$/.test(value)) return DOLLARS.format(Number(value));
+  return value;
+}
+
 /** Every decision a person must take one by one (the rest are clear matches approved together). */
 export const needsDecision = (t: StandardTerm) =>
   t.kind === 'sensitive_candidate' || t.kind === 'uncertain' || t.kind === 'unmatched';

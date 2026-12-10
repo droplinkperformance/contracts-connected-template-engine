@@ -5,7 +5,13 @@ import { computed, ref } from 'vue';
 import { api, ApiError, type NoteProposal } from '../api';
 import { link, secondary } from './buttons';
 
-const props = defineProps<{ contractId: string; labelOf: (field: string) => string; disabled?: boolean }>();
+const props = defineProps<{
+  contractId: string;
+  labelOf: (field: string) => string;
+  /** How a stored value reads for her (BR-02); what is saved stays the stored value. */
+  readable: (field: string, value: string) => string;
+  disabled?: boolean;
+}>();
 const emit = defineEmits<{ use: [proposals: NoteProposal[]] }>();
 
 const open = ref(false);
@@ -99,8 +105,8 @@ function use() {
                   :data-test="`notes-tick-${p.field}`"
                 />
                 <span>
-                  <span class="text-mu">{{ labelOf(p.field) }}:</span> {{ p.value }}
-                  <span v-if="p.current" class="text-mu"> (replaces {{ p.current }})</span>
+                  <span class="text-mu">{{ labelOf(p.field) }}:</span> {{ readable(p.field, p.value) }}
+                  <span v-if="p.current" class="text-mu"> (replaces {{ readable(p.field, p.current) }})</span>
                   <span class="block text-[12px] text-mu">from “{{ p.source }}”</span>
                 </span>
               </label>

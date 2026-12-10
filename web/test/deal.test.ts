@@ -118,6 +118,56 @@ afterEach(() => {
 });
 
 describe('Fill in the deal', () => {
+  it('should show note proposals as Renee writes them and still save the stored values (BR-02)', async () => {
+    const base = contract();
+    const calls = serve({
+      '/api/contracts/c1': contract({
+        fields: [
+          ...base.fields,
+          {
+            field: 'scope_amount',
+            label: 'Contract Sum',
+            type: 'currency',
+            computed: false,
+            sensitive: false,
+            standardValue: null,
+          },
+        ],
+      }),
+      '/api/standards/s1': standard,
+      'POST /api/contracts/c1/notes/proposals': {
+        proposals: [
+          { field: 'scope_amount', value: '638000.00', source: 'Contract sum: $638,000.', current: null },
+          {
+            field: 'effective_date',
+            value: '2026-07-13',
+            source: 'Effective: July 13, 2026.',
+            current: null,
+          },
+        ],
+      },
+    });
+    const { w } = await mountPage(DealPage);
+    await w.get('[data-test=notes-open]').trigger('click');
+    await w.get('[data-test=notes-text]').setValue('Contract sum: $638,000. Effective: July 13, 2026.');
+    await w.get('[data-test=notes-find]').trigger('click');
+    await flushPromises();
+
+    const shown = w.findAll('[data-test=notes-proposal]').map((p) => p.text());
+    expect(shown[0]).toContain('Contract Sum: $638,000.00');
+    expect(shown[1]).toContain('Effective Date: July 13, 2026');
+    expect(shown.join(' ')).not.toMatch(/638000\.00|2026-07-13/);
+
+    await w.get('[data-test=notes-tick-all]').trigger('click');
+    await w.get('[data-test=notes-use]').trigger('click');
+    await flushPromises();
+    const put = calls.find(([m]) => m === 'PUT')![2] as { values: Array<{ field: string; value: string }> };
+    expect(put.values.map((v) => [v.field, v.value])).toEqual([
+      ['scope_amount', '638000.00'],
+      ['effective_date', '2026-07-13'],
+    ]);
+  });
+
   it('should keep a value from her notes as it is when she leaves the field without changing it', async () => {
     const calls = serve({
       '/api/contracts/c1': contract({
