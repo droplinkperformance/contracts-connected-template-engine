@@ -6,7 +6,10 @@ import type { StandardRepository } from './standards/application/ports.ts';
 import { FileStandardRepository } from './standards/infrastructure/standard-repositories.ts';
 import { ImportFilesHandler } from './standards/application/import-files/import-files.ts';
 import { StartStandardHandler } from './standards/application/start-standard/start-standard.ts';
-import { GetStandardHandler } from './standards/application/get-standard/get-standard.ts';
+import {
+  GetBaselineFileHandler,
+  GetStandardHandler,
+} from './standards/application/get-standard/get-standard.ts';
 import { ListStandardsHandler } from './standards/application/get-standard/list-standards.ts';
 import {
   ApproveClearMatchesHandler,
@@ -62,6 +65,7 @@ export function composeHandlers(a: Adapters): { standards: StandardsHandlers; co
       startStandard: new StartStandardHandler(a.files, a.standards, a.clock, a.ids),
       getStandard: new GetStandardHandler(a.standards),
       listStandards: new ListStandardsHandler(a.standards),
+      getBaseline: new GetBaselineFileHandler(a.standards, a.files),
       classifyTerm: new ClassifyTermHandler(a.standards),
       setStandardValue: new SetStandardValueHandler(a.standards),
       approveClearMatches: new ApproveClearMatchesHandler(a.standards),

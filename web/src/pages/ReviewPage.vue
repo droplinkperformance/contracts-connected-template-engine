@@ -290,7 +290,7 @@ onMounted(async () => {
 
       <div class="mt-4 grid grid-cols-[minmax(0,1fr)_360px] gap-6">
         <!-- Document -->
-        <section class="rounded-xl bg-ground2 p-6" aria-label="Generated contract">
+        <section class="min-w-0 overflow-x-auto rounded-xl bg-ground2 p-6" aria-label="Generated contract">
           <div v-if="review && alsoIn.length" class="mx-auto mb-3 max-w-[860px]">
             <button
               type="button"
@@ -334,8 +334,10 @@ onMounted(async () => {
             <DocumentViewer
               v-else-if="review?.previewAvailable"
               :url="`/api/contracts/${id}/preview`"
-              :highlights="bodyValues"
-              :deviations="deviationValues"
+              :layers="[
+                { id: 'values', values: bodyValues, className: 'cc-blank' },
+                { id: 'deviations', values: deviationValues, className: 'cc-deviation' },
+              ]"
             />
             <div v-else-if="review" class="p-12 text-mu">
               {{

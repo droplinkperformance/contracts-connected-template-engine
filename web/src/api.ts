@@ -104,3 +104,70 @@ export interface Review {
 
 export const shortDate = (iso: string) =>
   new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+
+export interface StandardTerm {
+  id: string;
+  kind: 'clear' | 'sensitive_candidate' | 'uncertain' | 'unmatched' | 'signature_date';
+  field: string | null;
+  label: string;
+  baselineValue: string;
+  valuesByFile: Array<{ fileName: string; value: string }>;
+  suggestion: { value: string; count: number; of: number } | null;
+  places: Array<{ where: string; paragraph: number; form: string }>;
+  reason: string | null;
+}
+
+export interface Decision {
+  termId: string;
+  classification: 'blank' | 'sensitive' | 'fixed';
+  field: string | null;
+  standardValue: string | null;
+}
+
+export interface StandardView {
+  id: string;
+  status: 'draft' | 'approved';
+  files: Array<{ fileId: string; fileName: string }>;
+  baselineFileId: string;
+  terms: StandardTerm[];
+  inTitle: string | null;
+  limits: string[];
+  decisions: Decision[];
+  approval: {
+    approvedBy: string;
+    approvedAt: string;
+    wordingStatement: string;
+    baselineFileName: string;
+    baselineFingerprint: string;
+    comparisonFiles: string[];
+    limits: string[];
+  } | null;
+  catalog: Array<{ code: string; label: string; canConfirmEveryContract: boolean }>;
+  wordingStatement: string;
+}
+
+export interface StandardSummary {
+  id: string;
+  status: 'draft' | 'approved';
+  createdAt: string;
+  approvedAt: string | null;
+  baselineFileName: string;
+}
+
+export interface ContractSummary {
+  id: string;
+  state: 'draft' | 'ready';
+  createdAt: string;
+  subcontractor: string;
+  number: string;
+}
+
+export const longDate = (iso: string) =>
+  new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+
+/** Every decision a person must take one by one (the rest are clear matches approved together). */
+export const needsDecision = (t: StandardTerm) =>
+  t.kind === 'sensitive_candidate' || t.kind === 'uncertain' || t.kind === 'unmatched';
+
+/** "ten percent (10%)" reads as "10%" in a compact list (Figma "Review the blanks"); other values unchanged. */
+export const shortValue = (v: string) => /\((\d+(?:\.\d+)?)%\)/.exec(v)?.[1]?.concat('%') ?? v;

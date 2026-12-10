@@ -4,7 +4,7 @@ import { readMultipart } from '../../shared/http/multipart.ts';
 import { sendError, sendProblem } from '../../shared/http/problem.ts';
 import type { ImportFilesHandler } from '../application/import-files/import-files.ts';
 import type { StartStandardHandler } from '../application/start-standard/start-standard.ts';
-import type { GetStandardHandler } from '../application/get-standard/get-standard.ts';
+import type { GetBaselineFileHandler, GetStandardHandler } from '../application/get-standard/get-standard.ts';
 import type { ListStandardsHandler } from '../application/get-standard/list-standards.ts';
 import type {
   ApproveClearMatchesHandler,
@@ -18,6 +18,7 @@ export interface StandardsHandlers {
   readonly startStandard: StartStandardHandler;
   readonly getStandard: GetStandardHandler;
   readonly listStandards: ListStandardsHandler;
+  readonly getBaseline: GetBaselineFileHandler;
   readonly classifyTerm: ClassifyTermHandler;
   readonly setStandardValue: SetStandardValueHandler;
   readonly approveClearMatches: ApproveClearMatchesHandler;
@@ -59,6 +60,15 @@ export function registerStandardsRoutes(app: FastifyInstance, h: StandardsHandle
   app.get<{ Params: { id: string } }>('/api/standards/:id', async (request, reply) => {
     const r = await h.getStandard.execute({ standardId: request.params.id });
     return r.ok ? r.value : sendError(reply, request, r.error);
+  });
+
+  app.get<{ Params: { id: string } }>('/api/standards/:id/baseline', async (request, reply) => {
+    const r = await h.getBaseline.execute({ standardId: request.params.id });
+    if (!r.ok) return sendError(reply, request, r.error);
+    return reply
+      .type('application/vnd.openxmlformats-officedocument.wordprocessingml.document')
+      .header('content-disposition', `inline; filename*=UTF-8''${encodeURIComponent(r.value.fileName)}`)
+      .send(Buffer.from(r.value.bytes));
   });
 
   app.get('/api/standards', async () => {

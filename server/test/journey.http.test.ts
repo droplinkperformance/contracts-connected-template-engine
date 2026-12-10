@@ -228,3 +228,49 @@ describe('Ready is refused on the server (AC-M7)', () => {
     expect(bad.statusCode).toBe(400);
   });
 });
+
+describe('views for the Standard and Deal screens', () => {
+  it('should serve the baseline Word file of a standard and 404 for an unknown one', async () => {
+    const app = await newApp();
+    const standardId = await approveStandard(app);
+    const res = await app.inject({ method: 'GET', url: `/api/standards/${standardId}/baseline` });
+    expect(res.statusCode).toBe(200);
+    expect(res.headers['content-disposition']).toContain(encodeURIComponent(SAMPLE_NAMES.palmetto));
+    expect([...res.rawPayload.subarray(0, 4)]).toEqual([0x50, 0x4b, 0x03, 0x04]);
+    const missing = await app.inject({ method: 'GET', url: '/api/standards/nope/baseline' });
+    expect(missing.json().code).toBe('standards.not_found');
+  });
+
+  it('should give the catalog labels and the wording statement with the standard', async () => {
+    const app = await newApp();
+    const standardId = await approveStandard(app);
+    const view = (await app.inject({ method: 'GET', url: `/api/standards/${standardId}` })).json();
+    expect(view.catalog).toContainEqual({
+      code: 'retainage_percentage',
+      label: 'Retainage',
+      canConfirmEveryContract: true,
+    });
+    expect(view.catalog).toContainEqual({
+      code: 'scope_name',
+      label: 'Scope Name',
+      canConfirmEveryContract: false,
+    });
+    expect(view.wordingStatement).toBe(view.approval.wordingStatement);
+  });
+
+  it('should show how the amount and the confirmed retainage read, and nothing before they are entered', async () => {
+    const app = await newApp();
+    const standardId = await approveStandard(app);
+    const id = (await app.inject({ method: 'POST', url: '/api/contracts', payload: { standardId } })).json()
+      .contractId;
+    const empty = (await app.inject({ method: 'GET', url: `/api/contracts/${id}` })).json();
+    expect(empty.readsAs).toEqual({});
+    expect(empty.standardApprovedAt).toBeTruthy();
+    const contractId = await contractWithDeal(app);
+    const view = (await app.inject({ method: 'GET', url: `/api/contracts/${contractId}` })).json();
+    expect(view.readsAs).toEqual({
+      scope_amount_in_words: 'Six Hundred Thirty-Eight Thousand and 00/100 Dollars',
+      retainage_percentage: 'five percent (5%)',
+    });
+  });
+});

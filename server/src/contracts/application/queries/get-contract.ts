@@ -3,7 +3,14 @@ import type { HandlerOptions } from '../../../shared/ports.ts';
 import { fieldByCode } from '../../../standards/index.ts';
 import { runValueChecks, type Finding } from '../../domain/checks.ts';
 import { proposalsFor, type Contract } from '../../domain/contract.ts';
-import { blankFields, COMPUTED_FIELDS, sensitiveDecisions } from '../../domain/values.ts';
+import { formatValue } from '../../domain/generation.ts';
+import {
+  blankFields,
+  COMPUTED_FIELDS,
+  isWholePercent,
+  normaliseAmount,
+  sensitiveDecisions,
+} from '../../domain/values.ts';
 import type { ApprovedStandards, ContractRepository } from '../ports.ts';
 
 export interface ContractView {
@@ -26,6 +33,20 @@ export interface ContractView {
   readonly numbersInFiles: ReadonlyArray<{ fileName: string; value: string }>;
   readonly findings: readonly Finding[];
   readonly hasCurrentFile: boolean;
+  /** How computed and confirmed values read in the document (BR-27a, BR-33): shown read-only. */
+  readonly readsAs: Readonly<Record<string, string>>;
+  readonly standardApprovedAt: string | null;
+}
+
+function readsAs(c: Contract): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (normaliseAmount(c.values.scope_amount?.value ?? '')) {
+    out.scope_amount_in_words = formatValue(c, 'scope_amount_in_words');
+  }
+  for (const [field, v] of Object.entries(c.sensitive)) {
+    if (isWholePercent(v.value)) out[field] = formatValue(c, field);
+  }
+  return out;
 }
 
 /** Query: the contract for the Deal step. No side effects. */
@@ -69,6 +90,8 @@ export class GetContractHandler {
       numbersInFiles: s.detection.terms.find((t) => t.field === 'scope_contract_number')?.valuesByFile ?? [],
       findings: runValueChecks(s, c),
       hasCurrentFile: c.state === 'ready',
+      readsAs: readsAs(c),
+      standardApprovedAt: s.approval?.approvedAt ?? null,
     });
   }
 }

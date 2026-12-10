@@ -1,33 +1,39 @@
 <script setup lang="ts">
-// The generated file in SuperDoc's viewing mode, with placed values highlighted in body and tables (ADR 0003).
+// A Word file in SuperDoc's viewing mode, with highlight layers over its body text (ADR 0003).
+// Layers use the documented superdoc.ui.decorations API (docs.superdoc.dev/editor/custom-ui/review-highlights).
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import 'superdoc/style.css';
 import { toVisualTargets, type SelectionTarget } from './highlight-targets';
 
-const props = defineProps<{ url: string; highlights: string[]; deviations: string[] }>();
+export interface HighlightLayer {
+  /** Emitted back on click, e.g. a field or term id. */
+  readonly id: string;
+  readonly values: readonly string[];
+  readonly className: 'cc-blank' | 'cc-deviation' | 'cc-sensitive';
+}
+
+const props = defineProps<{ url: string; layers: readonly HighlightLayer[] }>();
+const emit = defineEmits<{ select: [id: string] }>();
 const host = ref<HTMLElement | null>(null);
 const ready = ref(false);
 const failed = ref(false);
-// The SuperDoc instance has no exported type we rely on; we only call the documented viewer API on it.
+const painted = ref(0);
+// The SuperDoc instance has no exported type we rely on; we only call its documented API.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 let instance: any = null;
+const handles = new Map<string, { replace(t: unknown[]): void }>();
+let unsubscribe: (() => void) | null = null;
 
-const painted = ref(0);
-// One handle per layer; replace() swaps its targets (a second highlight() with the same id is not needed).
-const layers = new Map<string, { replace(t: unknown[]): void }>();
-
-/** Highlights each placed value in the body (header, footer and title are listed in the "Also in" strip). */
+/** Highlights each layer's values in the body (header, footer and title are listed beside the page). */
 async function paint() {
   const doc = instance?.activeEditor?.doc;
   const decorations = instance?.ui?.decorations;
   if (!doc || !decorations) return;
   let count = 0;
-  for (const [id, values, className] of [
-    ['cc-values', props.highlights, 'cc-blank'],
-    ['cc-deviations', props.deviations, 'cc-deviation'],
-  ] as const) {
+  const seen = new Set<string>();
+  for (const layer of props.layers) {
     const found: SelectionTarget[] = [];
-    for (const pattern of [...new Set(values.filter((v) => v.trim()))]) {
+    for (const pattern of [...new Set(layer.values.filter((v) => v.trim()))]) {
       try {
         const r = await doc.query.match({
           select: { type: 'text', pattern, mode: 'contains', caseSensitive: true },
@@ -40,9 +46,12 @@ async function paint() {
     }
     const targets = toVisualTargets(found);
     count += targets.length;
-    if (!layers.has(id)) layers.set(id, decorations.highlight(id, { className }));
-    layers.get(id)!.replace(targets);
+    seen.add(layer.id);
+    if (!handles.has(layer.id))
+      handles.set(layer.id, decorations.highlight(layer.id, { className: layer.className }));
+    handles.get(layer.id)!.replace(targets);
   }
+  for (const [id, h] of handles) if (!seen.has(id)) h.replace([]);
   painted.value = count;
 }
 
@@ -56,6 +65,9 @@ onMounted(async () => {
       user: { name: 'Renee', email: 'renee@example.com' },
       onReady: () => {
         ready.value = true;
+        unsubscribe = instance.ui.decorations.subscribe((e: { type: string; id: string }) => {
+          if (e.type === 'click') emit('select', e.id);
+        });
         paint().catch(() => undefined);
       },
       onException: () => {
@@ -67,10 +79,14 @@ onMounted(async () => {
   }
 });
 watch(
-  () => [props.highlights, props.deviations],
+  () => props.layers,
   () => paint().catch(() => undefined),
+  { deep: true },
 );
-onBeforeUnmount(() => instance?.destroy?.());
+onBeforeUnmount(() => {
+  unsubscribe?.();
+  instance?.destroy?.();
+});
 </script>
 
 <template>
@@ -88,9 +104,12 @@ onBeforeUnmount(() => instance?.destroy?.());
 <style>
 .cc-viewer .cc-blank {
   background: #e6f4fa;
+  cursor: pointer;
 }
+.cc-viewer .cc-sensitive,
 .cc-viewer .cc-deviation {
   background: #fbefd9;
   box-shadow: inset 0 -2px 0 #bd7b0a;
+  cursor: pointer;
 }
 </style>
