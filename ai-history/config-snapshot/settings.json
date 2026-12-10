@@ -1,0 +1,132 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "defaultMode": "plan",
+    "disableBypassPermissionsMode": "disable",
+    "deny": [
+      "Read(~/.ssh/**)",
+      "Read(~/.aws/**)",
+      "Read(~/.claude/**)",
+      "Read(~/.claude.json)",
+      "Read(~/.claude-droplink/**)",
+      "Read(~/.config-claude-droplink/**)",
+      "Read(~/.config/Claude/**)",
+      "Read(~/.config/gh/**)",
+      "Read(~/.config/glab-cli/**)",
+      "Read(~/.claude-interview/.credentials.json)",
+      "Edit(~/.ssh/**)",
+      "Edit(~/.aws/**)",
+      "Edit(~/.claude/**)",
+      "Edit(~/.claude.json)",
+      "Edit(~/.claude-droplink/**)",
+      "Edit(~/.config-claude-droplink/**)",
+      "Edit(~/.config/Claude/**)",
+      "Edit(~/.config/gh/**)",
+      "Edit(~/.config/glab-cli/**)",
+      "Edit(~/.claude-interview/**)",
+      "Edit(~/Temp/contractsconnect/ai-history/**)",
+      "Bash(sudo *)",
+      "Bash(su *)",
+      "Bash(rm -rf *)",
+      "Bash(rm -fr *)",
+      "Bash(git push --force*)",
+      "Bash(git push -f*)",
+      "Bash(git reset --hard*)",
+      "Bash(git clean *)",
+      "Bash(git filter-branch *)",
+      "Bash(aws *)",
+      "Bash(gh *)",
+      "Bash(glab *)",
+      "Bash(ssh *)",
+      "Bash(scp *)",
+      "Bash(sftp *)",
+      "Bash(ssh-add *)",
+      "Bash(claude *)",
+      "Bash(npm publish *)",
+      "Read(**/.env)",
+      "Read(**/.env.*)",
+      "Read(**/*.pem)",
+      "Read(**/*.key)",
+      "Read(**/*secret*)",
+      "Read(**/credentials*)"
+    ],
+    "ask": [
+      "Bash(git push *)",
+      "Bash(git push)",
+      "Bash(git remote *)",
+      "Bash(git rebase *)",
+      "Bash(git branch -D *)",
+      "Bash(rm *)",
+      "Bash(docker *)",
+      "Bash(curl *)",
+      "Bash(wget *)",
+      "Bash(git commit *)"
+    ]
+  },
+  "autoMemoryEnabled": false,
+  "cleanupPeriodDays": 365,
+  "forceLoginMethod": "claudeai",
+  "forceLoginOrgUUID": "2597786a-2d71-429a-881c-bf0887e06c7a",
+  "disableClaudeAiConnectors": true,
+  "syncClaudeAiPlugins": false,
+  "enableAllProjectMcpServers": false,
+  "claudeMdExcludes": [
+    "/home/droplink/.claude/**",
+    "/home/droplink/.claude/CLAUDE.md",
+    "/home/droplink/.claude-droplink/**",
+    "/home/droplink/.config-claude-droplink/**"
+  ],
+  "env": {
+    "CLAUDE_CODE_EFFORT_LEVEL": "high",
+    "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I /home/droplink/.claude-interview/hooks/interview-guard.py",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/home/droplink/.local/bin/claude-interview-backup --quiet",
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/home/droplink/.local/bin/claude-interview-backup --quiet",
+            "timeout": 60
+          }
+        ]
+      }
+    ]
+  },
+  "plansDirectory": "docs/plans",
+  "statusLine": {
+    "type": "command",
+    "command": "/home/droplink/.claude-interview/statusline.sh"
+  },
+  "skillOverrides": {
+    "google-workspace": "off",
+    "morning": "off",
+    "import-memory": "off",
+    "chrome-browser": "off",
+    "computer-use": "off",
+    "built-in-browser": "off"
+  }
+}

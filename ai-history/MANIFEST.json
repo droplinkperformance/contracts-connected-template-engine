@@ -1,0 +1,116 @@
+{
+  "generated_at": "2026-12-10T19:49:28.753909+00:00",
+  "project": "/home/droplink/Temp/contractsconnect/repositories/contracts-connected-template-engine",
+  "source": "/home/droplink/.claude-interview/projects",
+  "source_dirs": [
+    "-home-droplink-Temp-contractsconnect-repositories-contracts-connected-template-engine"
+  ],
+  "note": "Files under raw/ are byte-for-byte copies of Claude Code session files. Nothing is edited, summarised or removed. *.prev-<timestamp> files are older copies kept when a source file changed in a non-append way.",
+  "sessions": [
+    {
+      "session_id": "38c17c1f-d808-4182-a93c-b0f128837c72",
+      "project_dir": "-home-droplink-Temp-contractsconnect-repositories-contracts-connected-template-engine",
+      "transcript": "raw/-home-droplink-Temp-contractsconnect-repositories-contracts-connected-template-engine/38c17c1f-d808-4182-a93c-b0f128837c72.jsonl",
+      "bytes": 9982836,
+      "lines": 905,
+      "first_timestamp": "2026-12-10T13:05:43.850Z",
+      "last_timestamp": "2026-12-10T13:58:48.172Z",
+      "cwds": [
+        "/home/droplink/Temp/contractsconnect/repositories/contracts-connected-template-engine",
+        "/home/droplink/Temp/contractsconnect/repositories/contracts-connected-template-engine/docs/design/wireframes"
+      ],
+      "subagent_transcripts": []
+    },
+    {
+      "session_id": "3d3906da-7fc1-45a4-a77f-117de29e07f2",
+      "project_dir": "-home-droplink-Temp-contractsconnect-repositories-contracts-connected-template-engine",
+      "transcript": "raw/-home-droplink-Temp-contractsconnect-repositories-contracts-connected-template-engine/3d3906da-7fc1-45a4-a77f-117de29e07f2.jsonl",
+      "bytes": 3221337,
+      "lines": 697,
+      "first_timestamp": "2026-12-10T12:29:51.876Z",
+      "last_timestamp": "2026-12-10T13:01:45.708Z",
+      "cwds": [
+        "/home/droplink/Temp/contractsconnect/repositories/contracts-connected-template-engine",
+        "/home/droplink/Temp/contractsconnect/repositories/contracts-connected-template-engine/challenge/docs",
+        "/home/droplink/Temp/contractsconnect/repositories/contracts-connected-template-engine/spikes/docx",
+        "/home/droplink/Temp/contractsconnect/repositories/contracts-connected-template-engine/spikes/docx/node_modules/@superdoc/sdk/dist",
+        "/home/droplink/Temp/contractsconnect/repositories/contracts-connected-template-engine/spikes/docx/node_modules/@superdoc/sdk/dist/generated"
+      ],
+      "subagent_transcripts": [
+        "raw/-home-droplink-Temp-contractsconnect-repositories-contracts-connected-template-engine/3d3906da-7fc1-45a4-a77f-117de29e07f2/subagents/agent-a2b5de523e5bd7248.jsonl"
+      ]
+    },
+    {
+      "session_id": "b5ff7e99-de71-4851-b99c-74bfcf07ff5f",
+      "project_dir": "-home-droplink-Temp-contractsconnect-repositories-contracts-connected-template-engine",
+      "transcript": "raw/-home-droplink-Temp-contractsconnect-repositories-contracts-connected-template-engine/b5ff7e99-de71-4851-b99c-74bfcf07ff5f.jsonl",
+      "bytes": 2254653,
+      "lines": 382,
+      "first_timestamp": "2026-12-10T09:39:33.344Z",
+      "last_timestamp": "2026-12-10T12:27:51.881Z",
+      "cwds": [
+        "/home/droplink/Temp/contractsconnect/repositories/contracts-connected-template-engine",
+        "/home/droplink/Temp/contractsconnect/repositories/contracts-connected-template-engine/challenge/docs"
+      ],
+      "subagent_transcripts": []
+    },
+    {
+      "session_id": "cc95eeca-8c89-48dd-93ca-4ed2ee76e26b",
+      "project_dir": "-home-droplink-Temp-contractsconnect-repositories-contracts-connected-template-engine",
+      "transcript": "raw/-home-droplink-Temp-contractsconnect-repositories-contracts-connected-template-engine/cc95eeca-8c89-48dd-93ca-4ed2ee76e26b.jsonl",
+      "bytes": 6237408,
+      "lines": 1325,
+      "first_timestamp": "2026-12-10T18:54:57.250Z",
+      "last_timestamp": "2026-12-10T19:46:25.148Z",
+      "cwds": [
+        "/home/droplink/Temp/contractsconnect/repositories/contracts-connected-template-engine"
+      ],
+      "subagent_transcripts": [
+        "raw/-home-droplink-Temp-contractsconnect-repositories-contracts-connected-template-engine/cc95eeca-8c89-48dd-93ca-4ed2ee76e26b/subagents/agent-a30b1b52389823727.jsonl",
+        "raw/-home-droplink-Temp-contractsconnect-repositories-contracts-connected-template-engine/cc95eeca-8c89-48dd-93ca-4ed2ee76e26b/subagents/agent-a5225248c552bea87.jsonl"
+      ]
+    },
+    {
+      "session_id": "e4cb221f-7ce9-4c03-a2bb-f1735a213bcb",
+      "project_dir": "-home-droplink-Temp-contractsconnect-repositories-contracts-connected-template-engine",
+      "transcript": "raw/-home-droplink-Temp-contractsconnect-repositories-contracts-connected-template-engine/e4cb221f-7ce9-4c03-a2bb-f1735a213bcb.jsonl",
+      "bytes": 20687688,
+      "lines": 4455,
+      "first_timestamp": "2026-12-10T14:04:04.262Z",
+      "last_timestamp": "2026-12-10T18:45:46.354Z",
+      "cwds": [
+        "/home/droplink/Temp/contractsconnect/repositories/contracts-connected-template-engine",
+        "/home/droplink/Temp/contractsconnect/repositories/contracts-connected-template-engine/server",
+        "/home/droplink/Temp/contractsconnect/repositories/contracts-connected-template-engine/spikes/docx",
+        "/home/droplink/Temp/contractsconnect/repositories/contracts-connected-template-engine/web"
+      ],
+      "subagent_transcripts": [
+        "raw/-home-droplink-Temp-contractsconnect-repositories-contracts-connected-template-engine/e4cb221f-7ce9-4c03-a2bb-f1735a213bcb/subagents/agent-a566284f754844ad1.jsonl"
+      ]
+    }
+  ],
+  "config_snapshot": {
+    "path": "config-snapshot",
+    "note": "Copy of the Claude Code configuration used by these sessions (instructions, settings, rules, skills, agents, hooks). Credentials and account state are excluded.",
+    "files": [
+      "CLAUDE.md",
+      "settings.json",
+      "statusline.sh",
+      "rules/architecture.md",
+      "rules/dotnet.md",
+      "rules/testing.md",
+      "rules/typescript.md",
+      "skills/adr/SKILL.md",
+      "skills/learn/SKILL.md",
+      "skills/new-use-case/SKILL.md",
+      "skills/plan/SKILL.md",
+      "skills/pr/SKILL.md",
+      "skills/project-setup/SKILL.md",
+      "skills/qa/SKILL.md",
+      "skills/resume/SKILL.md",
+      "skills/review/SKILL.md",
+      "agents/architecture-reviewer.md",
+      "hooks/interview-guard.py"
+    ]
+  }
+}

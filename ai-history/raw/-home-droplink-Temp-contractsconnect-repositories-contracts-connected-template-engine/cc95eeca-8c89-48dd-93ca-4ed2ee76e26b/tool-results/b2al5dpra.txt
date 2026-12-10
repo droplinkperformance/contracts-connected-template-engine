@@ -1,0 +1,652 @@
+     1	import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+     2	import { join } from 'node:path';
+     3	import { sha256 } from '../../documents/index.ts';
+     4	import type { FileStore, StoredFile } from '../ports.ts';
+     5	
+     6	/** Content-addressed files on the volume; temp file then rename. */
+     7	export class FsFileStore implements FileStore {
+     8	  private readonly dir: string;
+     9	  constructor(dataDir: string) {
+    10	    this.dir = join(dataDir, 'files');
+    11	  }
+    12	
+    13	  async put(fileName: string, bytes: Uint8Array, opts: { signal?: AbortSignal }) {
+    14	    await mkdir(this.dir, { recursive: true });
+    15	    const fileId = sha256(bytes);
+    16	    const base = join(this.dir, fileId);
+    17	    await writeFile(`${base}.tmp`, bytes, { signal: opts.signal });
+    18	    await rename(`${base}.tmp`, `${base}.docx`);
+    19	    await writeFile(`${base}.json`, JSON.stringify({ fileName }));
+    20	    return { fileId, fileName };
+    21	  }
+    22	
+    23	  async get(fileId: string, opts: { signal?: AbortSignal }): Promise<StoredFile | null> {
+    24	    if (!/^[a-f0-9]{64}$/.test(fileId)) return null;
+    25	    try {
+    26	      const base = join(this.dir, fileId);
+    27	      const bytes = new Uint8Array(await readFile(`${base}.docx`, { signal: opts.signal }));
+    28	      const meta = JSON.parse(await readFile(`${base}.json`, 'utf8')) as { fileName: string };
+    29	      return { fileId, fileName: meta.fileName, bytes };
+    30	    } catch {
+    31	      return null;
+    32	    }
+    33	  }
+    34	}
+    35	import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
+    36	import { join } from 'node:path';
+    37	
+    38	/** Tiny helper for JSON aggregates on the volume (temp file then rename). Not a repository port. */
+    39	export class JsonDocuments<T> {
+    40	  private readonly dir: string;
+    41	  constructor(dataDir: string, collection: string) {
+    42	    this.dir = join(dataDir, collection);
+    43	  }
+    44	  private path(id: string) {
+    45	    if (!/^[A-Za-z0-9_-]+$/.test(id)) throw new Error('invalid id');
+    46	    return join(this.dir, `${id}.json`);
+    47	  }
+    48	  async write(id: string, value: T): Promise<void> {
+    49	    await mkdir(this.dir, { recursive: true });
+    50	    const p = this.path(id);
+    51	    await writeFile(`${p}.tmp`, JSON.stringify(value));
+    52	    await rename(`${p}.tmp`, p);
+    53	  }
+    54	  async read(id: string): Promise<T | null> {
+    55	    try {
+    56	      return JSON.parse(await readFile(this.path(id), 'utf8')) as T;
+    57	    } catch {
+    58	      return null;
+    59	    }
+    60	  }
+    61	  async list(): Promise<T[]> {
+    62	    try {
+    63	      const names = (await readdir(this.dir)).filter((n) => n.endsWith('.json'));
+    64	      return Promise.all(names.map(async (n) => JSON.parse(await readFile(join(this.dir, n), 'utf8')) as T));
+    65	    } catch {
+    66	      return [];
+    67	    }
+    68	  }
+    69	}
+    70	import type { FastifyInstance } from 'fastify';
+    71	import { z } from 'zod';
+    72	import { sendError, sendProblem } from '../../shared/http/problem.ts';
+    73	import type {
+    74	  AcknowledgeWarningHandler,
+    75	  ConfirmSensitiveTermHandler,
+    76	  CreateContractHandler,
+    77	  SetContractValuesHandler,
+    78	} from '../application/commands/contract-commands.ts';
+    79	import type { GetContractHandler, ListContractsHandler } from '../application/queries/get-contract.ts';
+    80	import type {
+    81	  GenerateAndCheckHandler,
+    82	  MarkReadyHandler,
+    83	} from '../application/commands/generate-and-ready.ts';
+    84	import type {
+    85	  GetContractFileHandler,
+    86	  GetDraftPreviewHandler,
+    87	  GetReviewHandler,
+    88	} from '../application/queries/review.ts';
+    89	import type { ProposeFromNotesHandler } from '../application/queries/propose-from-notes.ts';
+    90	
+    91	export interface ContractsHandlers {
+    92	  readonly createContract: CreateContractHandler;
+    93	  readonly setValues: SetContractValuesHandler;
+    94	  readonly confirmSensitive: ConfirmSensitiveTermHandler;
+    95	  readonly acknowledge: AcknowledgeWarningHandler;
+    96	  readonly getContract: GetContractHandler;
+    97	  readonly listContracts: ListContractsHandler;
+    98	  readonly generate: GenerateAndCheckHandler;
+    99	  readonly markReady: MarkReadyHandler;
+   100	  readonly getReview: GetReviewHandler;
+   101	  readonly getFile: GetContractFileHandler;
+   102	  readonly getDraft: GetDraftPreviewHandler;
+   103	  readonly proposeFromNotes: ProposeFromNotesHandler;
+   104	}
+   105	
+   106	const invalid = { code: 'request.invalid', message: 'Invalid request.' };
+   107	const CreateBody = z.object({ standardId: z.string().min(1).max(100) });
+   108	const ValuesBody = z.object({
+   109	  values: z
+   110	    .array(
+   111	      z.object({
+   112	        field: z.string().min(1).max(100),
+   113	        value: z.string().max(5000),
+   114	        origin: z.enum(['typed', 'reused_from_file', 'same_as_signer', 'from_notes']),
+   115	        sourceFile: z.string().max(300).optional(),
+   116	        sourceText: z.string().max(1000).optional(),
+   117	      }),
+   118	    )
+   119	    .min(1)
+   120	    .max(50),
+   121	});
+   122	const SensitiveBody = z.object({ value: z.string().min(1).max(10) });
+   123	const NotesBody = z.object({ text: z.string().min(1).max(5000) });
+   124	const AckBody = z.object({ findingId: z.string().min(1).max(200) });
+   125	const ReadyBody = z.object({ reviewed: z.boolean() });
+   126	const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+   127	
+   128	export function registerContractsRoutes(app: FastifyInstance, h: ContractsHandlers): void {
+   129	  app.post('/api/contracts', async (request, reply) => {
+   130	    const body = CreateBody.safeParse(request.body);
+   131	    if (!body.success) return sendProblem(reply, request, 400, invalid);
+   132	    const r = await h.createContract.execute(body.data);
+   133	    return r.ok ? reply.code(201).send(r.value) : sendError(reply, request, r.error);
+   134	  });
+   135	
+   136	  app.get('/api/contracts', async () => {
+   137	    const r = await h.listContracts.execute();
+   138	    return r.ok ? r.value : [];
+   139	  });
+   140	
+   141	  app.get<{ Params: { id: string } }>('/api/contracts/:id', async (request, reply) => {
+   142	    const r = await h.getContract.execute({ contractId: request.params.id });
+   143	    return r.ok ? r.value : sendError(reply, request, r.error);
+   144	  });
+   145	
+   146	  app.put<{ Params: { id: string } }>('/api/contracts/:id/values', async (request, reply) => {
+   147	    const body = ValuesBody.safeParse(request.body);
+   148	    if (!body.success) return sendProblem(reply, request, 400, invalid);
+   149	    const values = body.data.values.map(({ sourceFile, ...rest }) =>
+   150	      sourceFile ? { ...rest, sourceFile } : rest,
+   151	    );
+   152	    const r = await h.setValues.execute({ contractId: request.params.id, values });
+   153	    return r.ok ? r.value : sendError(reply, request, r.error);
+   154	  });
+   155	
+   156	  app.put<{ Params: { id: string; field: string } }>(
+   157	    '/api/contracts/:id/sensitive/:field',
+   158	    async (request, reply) => {
+   159	      const body = SensitiveBody.safeParse(request.body);
+   160	      if (!body.success) return sendProblem(reply, request, 400, invalid);
+   161	      const r = await h.confirmSensitive.execute({
+   162	        contractId: request.params.id,
+   163	        field: request.params.field,
+   164	        value: body.data.value,
+   165	      });
+   166	      return r.ok ? r.value : sendError(reply, request, r.error);
+   167	    },
+   168	  );
+   169	
+   170	  app.post<{ Params: { id: string } }>('/api/contracts/:id/acknowledgements', async (request, reply) => {
+   171	    const body = AckBody.safeParse(request.body);
+   172	    if (!body.success) return sendProblem(reply, request, 400, invalid);
+   173	    const r = await h.acknowledge.execute({ contractId: request.params.id, findingId: body.data.findingId });
+   174	    return r.ok ? r.value : sendError(reply, request, r.error);
+   175	  });
+   176	
+   177	  app.post<{ Params: { id: string } }>('/api/contracts/:id/generate', async (request, reply) => {
+   178	    const r = await h.generate.execute({ contractId: request.params.id });
+   179	    return r.ok ? r.value : sendError(reply, request, r.error);
+   180	  });
+   181	
+   182	  app.post<{ Params: { id: string } }>('/api/contracts/:id/ready', async (request, reply) => {
+   183	    const body = ReadyBody.safeParse(request.body);
+   184	    if (!body.success) return sendProblem(reply, request, 400, invalid);
+   185	    const r = await h.markReady.execute({ contractId: request.params.id, reviewed: body.data.reviewed });
+   186	    return r.ok ? r.value : sendError(reply, request, r.error);
+   187	  });
+   188	
+   189	  app.get<{ Params: { id: string } }>('/api/contracts/:id/review', async (request, reply) => {
+   190	    const r = await h.getReview.execute({ contractId: request.params.id });
+   191	    return r.ok ? r.value : sendError(reply, request, r.error);
+   192	  });
+   193	
+   194	  // A query with a body: the notes are too long for a URL and must not end up in logs. Nothing is stored.
+   195	  app.post<{ Params: { id: string } }>('/api/contracts/:id/notes/proposals', async (request, reply) => {
+   196	    const body = NotesBody.safeParse(request.body);
+   197	    if (!body.success) return sendProblem(reply, request, 400, invalid);
+   198	    const r = await h.proposeFromNotes.execute({ contractId: request.params.id, text: body.data.text });
+   199	    return r.ok ? r.value : sendError(reply, request, r.error);
+   200	  });
+   201	
+   202	  app.get<{ Params: { id: string } }>('/api/contracts/:id/draft', async (request, reply) => {
+   203	    const r = await h.getDraft.execute({ contractId: request.params.id });
+   204	    if (!r.ok) return sendError(reply, request, r.error);
+   205	    return reply
+   206	      .type(DOCX)
+   207	      .header('cache-control', 'no-store')
+   208	      .header('content-disposition', `inline; filename*=UTF-8''${encodeURIComponent(r.value.fileName)}`)
+   209	      .send(Buffer.from(r.value.bytes));
+   210	  });
+   211	
+   212	  for (const [path, which, disposition] of [
+   213	    ['file', 'current', 'attachment'],
+   214	    ['preview', 'preview', 'inline'],
+   215	  ] as const) {
+   216	    app.get<{ Params: { id: string } }>(`/api/contracts/:id/${path}`, async (request, reply) => {
+   217	      const r = await h.getFile.execute({ contractId: request.params.id, which });
+   218	      if (!r.ok) return sendError(reply, request, r.error);
+   219	      return reply
+   220	        .type(DOCX)
+   221	        .header(
+   222	          'content-disposition',
+   223	          `${disposition}; filename*=UTF-8''${encodeURIComponent(r.value.fileName)}`,
+   224	        )
+   225	        .send(Buffer.from(r.value.bytes));
+   226	    });
+   227	  }
+   228	}
+   229	import type { FastifyRequest } from 'fastify';
+   230	
+   231	export async function readMultipart(request: FastifyRequest) {
+   232	  const files: Array<{ fileName: string; bytes: Uint8Array }> = [];
+   233	  const fields: Record<string, string> = {};
+   234	  for await (const part of request.parts()) {
+   235	    if (part.type === 'file')
+   236	      files.push({ fileName: part.filename, bytes: new Uint8Array(await part.toBuffer()) });
+   237	    else fields[part.fieldname] = String(part.value);
+   238	  }
+   239	  return { files, fields };
+   240	}
+   241	import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+   242	import type { AppError } from '../result.ts';
+   243	
+   244	/** RFC 9457 Problem Details, the one place where errors become HTTP. No stack trace ever leaves the server. */
+   245	export function sendProblem(reply: FastifyReply, request: FastifyRequest, status: number, error: AppError) {
+   246	  return reply
+   247	    .code(status)
+   248	    .type('application/problem+json')
+   249	    .send({
+   250	      type: `urn:cc:problem:${error.code}`,
+   251	      title: error.message,
+   252	      status,
+   253	      code: error.code,
+   254	      correlationId: request.id,
+   255	      ...(error.details === undefined ? {} : { details: error.details }),
+   256	    });
+   257	}
+   258	
+   259	export function registerProblemHandlers(app: FastifyInstance): void {
+   260	  app.setErrorHandler((error: Error & { statusCode?: number; code?: string }, request, reply) => {
+   261	    const status =
+   262	      error.statusCode && error.statusCode >= 400 && error.statusCode < 500 ? error.statusCode : 500;
+   263	    if (status === 500) request.log.error({ err: error }, 'unexpected error');
+   264	    const code = status === 500 ? 'internal' : `request.${(error.code ?? 'invalid').toLowerCase()}`;
+   265	    const message =
+   266	      status === 500 ? 'Something went wrong on our side.' : 'The request could not be processed.';
+   267	    return sendProblem(reply, request, status, { code, message });
+   268	  });
+   269	}
+   270	
+   271	/** The one mapping from stable error codes to HTTP status. */
+   272	export function statusFor(code: string): number {
+   273	  if (code.endsWith('not_found')) return 404;
+   274	  if (code.startsWith('request.')) return 400;
+   275	  if (code.endsWith('_conflict') || code.endsWith('already_approved') || code.endsWith('immutable'))
+   276	    return 409;
+   277	  return 422;
+   278	}
+   279	
+   280	export function sendError(reply: FastifyReply, request: FastifyRequest, error: AppError) {
+   281	  return sendProblem(reply, request, statusFor(error.code), error);
+   282	}
+   283	import { randomUUID } from 'node:crypto';
+   284	import { existsSync } from 'node:fs';
+   285	import { resolve } from 'node:path';
+   286	import Fastify, { type FastifyInstance } from 'fastify';
+   287	import fastifyStatic from '@fastify/static';
+   288	import fastifyMultipart from '@fastify/multipart';
+   289	import type { Config } from './config.ts';
+   290	import { registerProblemHandlers } from './shared/http/problem.ts';
+   291	import { composeHandlers, fileAdapters, type Adapters } from './composition-root.ts';
+   292	import { registerStandardsRoutes } from './standards/http/routes.ts';
+   293	import { registerContractsRoutes } from './contracts/http/routes.ts';
+   294	import { registerDeliveryRoutes } from './delivery/http/routes.ts';
+   295	
+   296	export async function buildApp(
+   297	  config: Config,
+   298	  adapters: Adapters = fileAdapters(config),
+   299	): Promise<FastifyInstance> {
+   300	  const app = Fastify({
+   301	    logger: { level: config.LOG_LEVEL },
+   302	    requestIdHeader: 'x-correlation-id',
+   303	    genReqId: () => randomUUID(),
+   304	    connectionTimeout: 30_000,
+   305	    requestTimeout: 30_000,
+   306	  });
+   307	
+   308	  app.addHook('onSend', async (request, reply) => {
+   309	    reply.header('x-correlation-id', request.id);
+   310	  });
+   311	
+   312	  registerProblemHandlers(app);
+   313	  await app.register(fastifyMultipart, {
+   314	    limits: { fileSize: 10 * 1024 * 1024, files: 10, fields: 20, fieldSize: 100_000 },
+   315	  });
+   316	
+   317	  app.get('/api/health', async () => ({ status: 'ok' }));
+   318	  const handlers = composeHandlers(adapters);
+   319	  registerStandardsRoutes(app, handlers.standards);
+   320	  registerContractsRoutes(app, handlers.contracts);
+   321	  registerDeliveryRoutes(app, handlers.delivery);
+   322	
+   323	  if (config.WEB_DIST) {
+   324	    const root = resolve(config.WEB_DIST);
+   325	    if (existsSync(root)) {
+   326	      await app.register(fastifyStatic, { root });
+   327	      app.setNotFoundHandler((request, reply) =>
+   328	        request.url.startsWith('/api/') ? reply.code(404).send() : reply.sendFile('index.html'),
+   329	      );
+   330	    }
+   331	  }
+   332	  return app;
+   333	}
+   334	import { z } from 'zod';
+   335	import { appError, err, ok, type Result } from '../../../shared/result.ts';
+   336	import type { Clock, HandlerOptions, IdGenerator } from '../../../shared/ports.ts';
+   337	import { delivered, draftMessage, type Delivery } from '../../domain/delivery.ts';
+   338	import type { DeliveryRepository, EmailProvider, SendableContracts } from '../ports.ts';
+   339	
+   340	/** BR-45: Renee confirms recipient, message and attachment; the request says so explicitly. */
+   341	export const SendContractSchema = z.object({ confirmed: z.literal(true) });
+   342	
+   343	export interface SendContractCommand {
+   344	  readonly contractId: string;
+   345	}
+   346	
+   347	/**
+   348	 * N2: one confirmed send, at most one delivery (BR-47a). A second submission, or a retry of a finished send, returns
+   349	 * the recorded delivery and has no effect. Every attempt and its outcome is recorded (BR-48a); a failed attempt
+   350	 * leaves the contract Ready. Sends for one contract are serialised in this process, so two concurrent submissions
+   351	 * cannot both deliver.
+   352	 */
+   353	export class SendContractHandler {
+   354	  private readonly contracts: SendableContracts;
+   355	  private readonly deliveries: DeliveryRepository;
+   356	  private readonly email: EmailProvider;
+   357	  private readonly clock: Clock;
+   358	  private readonly ids: IdGenerator;
+   359	  private readonly inFlight = new Map<string, Promise<unknown>>();
+   360	  constructor(
+   361	    contracts: SendableContracts,
+   362	    deliveries: DeliveryRepository,
+   363	    email: EmailProvider,
+   364	    clock: Clock,
+   365	    ids: IdGenerator,
+   366	  ) {
+   367	    this.contracts = contracts;
+   368	    this.deliveries = deliveries;
+   369	    this.email = email;
+   370	    this.clock = clock;
+   371	    this.ids = ids;
+   372	  }
+   373	
+   374	  async execute(
+   375	    c: SendContractCommand,
+   376	    options: HandlerOptions = {},
+   377	  ): Promise<Result<{ deliveryId: string }>> {
+   378	    const previous = this.inFlight.get(c.contractId) ?? Promise.resolve();
+   379	    const run = previous.then(() => this.send(c, options));
+   380	    const settled = run.catch(() => undefined);
+   381	    this.inFlight.set(c.contractId, settled);
+   382	    try {
+   383	      return await run;
+   384	    } finally {
+   385	      if (this.inFlight.get(c.contractId) === settled) this.inFlight.delete(c.contractId);
+   386	    }
+   387	  }
+   388	
+   389	  private async send(
+   390	    c: SendContractCommand,
+   391	    { signal }: HandlerOptions,
+   392	  ): Promise<Result<{ deliveryId: string }>> {
+   393	    const opts = signal ? { signal } : {};
+   394	    const existing = await this.deliveries.getByContract(c.contractId, opts);
+   395	    if (existing && delivered(existing)) {
+   396	      await this.contracts.markSent(c.contractId, existing.id, opts); // completes a send interrupted after delivery
+   397	      return ok({ deliveryId: existing.id });
+   398	    }
+   399	    const contract = await this.contracts.get(c.contractId, opts);
+   400	    if (!contract) return err(appError('contracts.not_found', 'This contract does not exist.'));
+   401	    if (contract.state !== 'ready' || !contract.fileId)
+   402	      return err(appError('delivery.not_ready', 'Only a Ready contract can be sent.'));
+   403	
+   404	    const message = draftMessage(contract, contract.fileId);
+   405	    let delivery: Delivery = existing
+   406	      ? { ...existing, message }
+   407	      : { id: this.ids.next(), contractId: contract.id, message, attempts: [] };
+   408	    try {
+   409	      const r = await this.email.send(message, opts);
+   410	      delivery = { ...delivery, attempts: [...delivery.attempts, this.attempt('delivered', r.detail)] };
+   411	    } catch (e) {
+   412	      delivery = {
+   413	        ...delivery,
+   414	        attempts: [
+   415	          ...delivery.attempts,
+   416	          this.attempt('failed', e instanceof Error ? e.message : 'unknown error'),
+   417	        ],
+   418	      };
+   419	      await this.deliveries.save(delivery, opts);
+   420	      return err(appError('delivery.failed', 'The simulated send failed. The contract is still Ready.'));
+   421	    }
+   422	    await this.deliveries.save(delivery, opts);
+   423	    await this.contracts.markSent(contract.id, delivery.id, opts);
+   424	    return ok({ deliveryId: delivery.id });
+   425	  }
+   426	
+   427	  private attempt(outcome: 'delivered' | 'failed', detail: string) {
+   428	    return { at: this.clock.now().toISOString(), outcome, detail };
+   429	  }
+   430	}
+   431	/**
+   432	 * N2 simulated send (D20, ADR 0005). A delivery is recorded per contract; every attempt and its outcome is kept
+   433	 * (BR-48a). The recipient is always fictional (BR-46): its address uses the reserved `.example` domain (RFC 2606),
+   434	 * so no message can reach a real mailbox even if an adapter were wired to a real server.
+   435	 */
+   436	
+   437	export interface Recipient {
+   438	  readonly name: string;
+   439	  readonly email: string;
+   440	  readonly fictional: true;
+   441	}
+   442	
+   443	export interface DeliveryMessage {
+   444	  readonly to: Recipient;
+   445	  readonly subject: string;
+   446	  readonly body: string;
+   447	  readonly attachment: { readonly fileId: string; readonly fileName: string };
+   448	}
+   449	
+   450	export interface Attempt {
+   451	  readonly at: string;
+   452	  readonly outcome: 'delivered' | 'failed';
+   453	  readonly detail: string;
+   454	}
+   455	
+   456	export interface Delivery {
+   457	  readonly id: string;
+   458	  readonly contractId: string;
+   459	  readonly message: DeliveryMessage;
+   460	  readonly attempts: readonly Attempt[];
+   461	}
+   462	
+   463	/** The facts of a Ready contract that a send needs, read through the contracts context. */
+   464	export interface SendableContract {
+   465	  readonly id: string;
+   466	  readonly state: 'draft' | 'ready' | 'simulated_sent';
+   467	  readonly fileId: string | null;
+   468	  readonly fileName: string;
+   469	  readonly subcontractorName: string;
+   470	  readonly signerName: string;
+   471	  readonly contractNumber: string;
+   472	}
+   473	
+   474	const slug = (s: string) =>
+   475	  s
+   476	    .toLowerCase()
+   477	    .normalize('NFKD')
+   478	    .replace(/[^a-z0-9]+/g, '-')
+   479	    .replace(/^-+|-+$/g, '') || 'recipient';
+   480	
+   481	export function fictionalRecipient(c: SendableContract): Recipient {
+   482	  const local = slug(c.signerName).replace(/-/g, '.');
+   483	  return {
+   484	    name: c.signerName || c.subcontractorName,
+   485	    email: `${local}@${slug(c.subcontractorName)}.example`,
+   486	    fictional: true,
+   487	  };
+   488	}
+   489	
+   490	export function draftMessage(c: SendableContract, fileId: string): DeliveryMessage {
+   491	  const to = fictionalRecipient(c);
+   492	  return {
+   493	    to,
+   494	    subject: `Subcontract ${c.contractNumber} for signature`,
+   495	    body: `Hello ${to.name},\n\nPlease find attached subcontract ${c.contractNumber} for ${c.subcontractorName}, ready for your review and signature.\n\nThank you.`,
+   496	    attachment: { fileId, fileName: c.fileName },
+   497	  };
+   498	}
+   499	
+   500	export const delivered = (d: Delivery | null): boolean =>
+   501	  !!d && d.attempts.some((a) => a.outcome === 'delivered');
+   502	import type { FastifyInstance } from 'fastify';
+   503	import { sendError, sendProblem } from '../../shared/http/problem.ts';
+   504	import type { GetDeliveryHandler } from '../application/get-delivery/get-delivery.ts';
+   505	import { SendContractSchema, type SendContractHandler } from '../application/send-contract/send-contract.ts';
+   506	
+   507	export interface DeliveryHandlers {
+   508	  readonly send: SendContractHandler;
+   509	  readonly getDelivery: GetDeliveryHandler;
+   510	}
+   511	
+   512	export function registerDeliveryRoutes(app: FastifyInstance, h: DeliveryHandlers): void {
+   513	  app.get<{ Params: { id: string } }>('/api/contracts/:id/delivery', async (request, reply) => {
+   514	    const r = await h.getDelivery.execute({ contractId: request.params.id });
+   515	    return r.ok ? r.value : sendError(reply, request, r.error);
+   516	  });
+   517	
+   518	  app.post<{ Params: { id: string } }>('/api/contracts/:id/send', async (request, reply) => {
+   519	    if (!SendContractSchema.safeParse(request.body).success)
+   520	      return sendProblem(reply, request, 400, {
+   521	        code: 'request.invalid',
+   522	        message: 'Confirm the recipient, the message and the attached contract to send.',
+   523	      });
+   524	    const r = await h.send.execute({ contractId: request.params.id });
+   525	    return r.ok ? r.value : sendError(reply, request, r.error);
+   526	  });
+   527	}
+   528	import { randomUUID } from 'node:crypto';
+   529	import { mkdir, writeFile } from 'node:fs/promises';
+   530	import { join } from 'node:path';
+   531	import {
+   532	  contractFileName,
+   533	  effectiveValue,
+   534	  markSimulatedSent,
+   535	  type ContractRepository,
+   536	} from '../../contracts/index.ts';
+   537	import { JsonDocuments } from '../../shared/infrastructure/json-documents.ts';
+   538	import type { Clock } from '../../shared/ports.ts';
+   539	import type { Delivery, DeliveryMessage, SendableContract } from '../domain/delivery.ts';
+   540	import type { DeliveryRepository, EmailProvider, SendableContracts } from '../application/ports.ts';
+   541	
+   542	export class FileDeliveryRepository implements DeliveryRepository {
+   543	  private readonly docs: JsonDocuments<Delivery>;
+   544	  constructor(dataDir: string) {
+   545	    this.docs = new JsonDocuments<Delivery>(dataDir, 'deliveries');
+   546	  }
+   547	  getByContract(contractId: string) {
+   548	    return this.docs.read(contractId);
+   549	  }
+   550	  save(delivery: Delivery) {
+   551	    return this.docs.write(delivery.contractId, delivery);
+   552	  }
+   553	}
+   554	
+   555	export class InMemoryDeliveryRepository implements DeliveryRepository {
+   556	  private readonly items = new Map<string, Delivery>();
+   557	  async getByContract(contractId: string) {
+   558	    const d = this.items.get(contractId);
+   559	    return d ? structuredClone(d) : null;
+   560	  }
+   561	  async save(delivery: Delivery) {
+   562	    this.items.set(delivery.contractId, structuredClone(delivery));
+   563	  }
+   564	}
+   565	
+   566	/** ADR 0005 first adapter: the message is written to `DATA_DIR/outbox`. No network, no real recipient (BR-46). */
+   567	export class OutboxEmailProvider implements EmailProvider {
+   568	  private readonly dir: string;
+   569	  constructor(dataDir: string) {
+   570	    this.dir = join(dataDir, 'outbox');
+   571	  }
+   572	  async send(message: DeliveryMessage) {
+   573	    if (!message.to.fictional || !message.to.email.endsWith('.example'))
+   574	      throw new Error('Only fictional recipients can be used.');
+   575	    await mkdir(this.dir, { recursive: true });
+   576	    const name = `${randomUUID()}.json`;
+   577	    await writeFile(join(this.dir, name), JSON.stringify(message, null, 2));
+   578	    return { detail: `Written to the local outbox as ${name}; no email left this machine.` };
+   579	  }
+   580	}
+   581	
+   582	/** Test double: keeps the messages it was given. */
+   583	export class MemoryOutbox implements EmailProvider {
+   584	  readonly sent: DeliveryMessage[] = [];
+   585	  async send(message: DeliveryMessage) {
+   586	    this.sent.push(message);
+   587	    return { detail: 'Kept in memory; no email left this machine.' };
+   588	  }
+   589	}
+   590	
+   591	/** The contracts context seen from delivery, through its public surface only (ADR 0002). */
+   592	export class ContractsForDelivery implements SendableContracts {
+   593	  private readonly contracts: ContractRepository;
+   594	  private readonly clock: Clock;
+   595	  constructor(contracts: ContractRepository, clock: Clock) {
+   596	    this.contracts = contracts;
+   597	    this.clock = clock;
+   598	  }
+   599	  async get(contractId: string, opts: { signal?: AbortSignal }): Promise<SendableContract | null> {
+   600	    const c = await this.contracts.get(contractId, opts);
+   601	    if (!c) return null;
+   602	    return {
+   603	      id: c.id,
+   604	      state: c.state,
+   605	      fileId: c.state === 'draft' ? null : (c.snapshots.at(-1)?.fileId ?? null),
+   606	      fileName: contractFileName(c),
+   607	      subcontractorName: effectiveValue(c, 'selling_company_name'),
+   608	      signerName: effectiveValue(c, 'selling_company_default_signer_name'),
+   609	      contractNumber: effectiveValue(c, 'scope_contract_number'),
+   610	    };
+   611	  }
+   612	  async markSent(contractId: string, deliveryId: string, opts: { signal?: AbortSignal }) {
+   613	    const c = await this.contracts.get(contractId, opts);
+   614	    if (!c) throw new Error(`contract ${contractId} disappeared during a send`);
+   615	    const next = markSimulatedSent(c, deliveryId, this.clock.now());
+   616	    if (!next.ok) throw new Error(next.error.message);
+   617	    if (next.value !== c) await this.contracts.save(next.value, opts);
+   618	  }
+   619	}
+   620	import { appError, err, ok, type Result } from '../../../shared/result.ts';
+   621	import type { HandlerOptions } from '../../../shared/ports.ts';
+   622	import { draftMessage, type Delivery, type DeliveryMessage } from '../../domain/delivery.ts';
+   623	import type { DeliveryRepository, SendableContracts } from '../ports.ts';
+   624	
+   625	export interface DeliveryView {
+   626	  /** What will be sent, shown for Renee to confirm (BR-45); only while the contract is Ready. */
+   627	  readonly draft: DeliveryMessage | null;
+   628	  /** The recorded delivery with every attempt and its outcome (BR-48a). */
+   629	  readonly delivery: Delivery | null;
+   630	}
+   631	
+   632	/** N2 read side: no side effects. */
+   633	export class GetDeliveryHandler {
+   634	  private readonly contracts: SendableContracts;
+   635	  private readonly deliveries: DeliveryRepository;
+   636	  constructor(contracts: SendableContracts, deliveries: DeliveryRepository) {
+   637	    this.contracts = contracts;
+   638	    this.deliveries = deliveries;
+   639	  }
+   640	  async execute(
+   641	    q: { readonly contractId: string },
+   642	    { signal }: HandlerOptions = {},
+   643	  ): Promise<Result<DeliveryView>> {
+   644	    const opts = signal ? { signal } : {};
+   645	    const c = await this.contracts.get(q.contractId, opts);
+   646	    if (!c) return err(appError('contracts.not_found', 'This contract does not exist.'));
+   647	    return ok({
+   648	      draft: c.state === 'ready' && c.fileId ? draftMessage(c, c.fileId) : null,
+   649	      delivery: await this.deliveries.getByContract(c.id, opts),
+   650	    });
+   651	  }
+   652	}
