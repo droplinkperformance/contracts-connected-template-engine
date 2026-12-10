@@ -143,13 +143,26 @@ function displayValue(field: string, capitals: boolean) {
 async function load() {
   const c = await api.get<ContractView>(`/api/contracts/${props.id}`);
   contract.value = c;
-  form.value = Object.fromEntries(c.fields.map((f) => [f.field, c.values[f.field]?.value ?? '']));
-  for (const f of c.fields.filter((x) => x.sensitive)) {
-    const v = c.sensitive[f.field]?.value;
-    retainageChoice.value[f.field] =
-      v === undefined ? null : v === f.standardValue ? 'standard' : 'different';
-    form.value[f.field] = v ?? '';
+  // Saves run on blur while she is already typing in the next field: never overwrite the field in focus.
+  const editing = document.activeElement?.id?.replace(/^field-/, '');
+  const next: Record<string, string> = {};
+  for (const f of c.fields) {
+    const stored = f.sensitive ? c.sensitive[f.field]?.value : c.values[f.field]?.value;
+    next[f.field] = f.field === editing ? (form.value[f.field] ?? '') : (stored ?? '');
+    if (f.sensitive) {
+      const v = c.sensitive[f.field]?.value;
+      const chosen = retainageChoice.value[f.field];
+      retainageChoice.value[f.field] =
+        v === undefined
+          ? chosen === 'different'
+            ? 'different'
+            : null
+          : v === f.standardValue
+            ? 'standard'
+            : 'different';
+    }
   }
+  form.value = next;
 }
 
 async function save(action: () => Promise<unknown>) {
@@ -329,7 +342,7 @@ onMounted(async () => {
           </ul>
         </nav>
 
-        <fieldset :disabled="locked || saving" class="grid gap-4">
+        <fieldset :disabled="locked" class="grid gap-4" :aria-busy="saving">
           <legend class="sr-only">{{ SECTIONS.find((s) => s.id === section)?.label }}</legend>
 
           <div

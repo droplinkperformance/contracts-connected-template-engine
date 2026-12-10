@@ -236,3 +236,54 @@ describe('Ready', () => {
     expect(router.currentRoute.value.query.change).toBe('1');
   });
 });
+
+describe('Fill in the deal while a save is in flight', () => {
+  it('should keep what she types in the next field while the previous one saves, without disabling the form', async () => {
+    const fields = contract().fields.slice(0, 1).concat({
+      field: 'selling_company_license_number',
+      label: 'Subcontractor License Number',
+      type: 'text',
+      computed: false,
+      sensitive: false,
+      standardValue: null,
+    });
+    let release: () => void = () => undefined;
+    const calls: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        const method = init?.method ?? 'GET';
+        calls.push(`${method} ${url}`);
+        if (method === 'PUT') await new Promise<void>((r) => (release = r));
+        const body = url === '/api/standards/s1' ? standard : contract({ fields });
+        return { ok: true, status: 200, json: async () => (method === 'GET' ? body : {}) };
+      }),
+    );
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: ['deal', 'review', 'ready'].map((name) => ({
+        path: `/${name}/:id?`,
+        name,
+        component: { template: '<div/>' },
+      })),
+    });
+    const w = mount(DealPage, {
+      props: { id: 'c1' },
+      attachTo: document.body,
+      global: { plugins: [router], stubs: { DocumentViewer: true } },
+    });
+    await flushPromises();
+    const name = w.get('#field-selling_company_name');
+    const license = w.get('#field-selling_company_license_number');
+    await name.setValue('Bayside Concrete Co.');
+    await name.trigger('blur');
+    (license.element as HTMLInputElement).focus();
+    expect(w.get('fieldset').attributes('disabled')).toBeUndefined();
+    await license.setValue('CGC15');
+    release();
+    await flushPromises();
+    expect(calls).toContain('PUT /api/contracts/c1/values');
+    expect((license.element as HTMLInputElement).value).toBe('CGC15');
+    w.unmount();
+  });
+});
