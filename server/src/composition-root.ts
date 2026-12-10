@@ -36,7 +36,11 @@ import {
   GenerateAndCheckHandler,
   MarkReadyHandler,
 } from './contracts/application/commands/generate-and-ready.ts';
-import { GetContractFileHandler, GetReviewHandler } from './contracts/application/queries/review.ts';
+import {
+  GetContractFileHandler,
+  GetDraftPreviewHandler,
+  GetReviewHandler,
+} from './contracts/application/queries/review.ts';
 
 export interface Adapters {
   readonly files: FileStore;
@@ -82,6 +86,7 @@ export function composeHandlers(a: Adapters): { standards: StandardsHandlers; co
       markReady: new MarkReadyHandler(a.contracts, approved, a.clock),
       getReview: new GetReviewHandler(a.contracts, approved),
       getFile: new GetContractFileHandler(a.contracts, approved, a.files),
+      getDraft: new GetDraftPreviewHandler(a.contracts, approved, a.files, a.writer),
     },
   };
 }

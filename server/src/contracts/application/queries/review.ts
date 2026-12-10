@@ -3,11 +3,12 @@ import type { FileStore, HandlerOptions, StoredFile } from '../../../shared/port
 import { fieldByCode } from '../../../standards/index.ts';
 import type { Finding } from '../../domain/checks.ts';
 import type { Contract } from '../../domain/contract.ts';
-import { planGeneration, type Placement } from '../../domain/generation.ts';
+import { planDraftPreview, planGeneration, type Placement } from '../../domain/generation.ts';
 import { readiness } from '../../domain/readiness.ts';
 import { runValueChecks } from '../../domain/checks.ts';
 import { sensitiveDecisions } from '../../domain/values.ts';
-import type { ApprovedStandards, ContractRepository } from '../ports.ts';
+import { readPackage } from '../../../documents/index.ts';
+import type { ApprovedStandards, ContractRepository, DocumentWriter } from '../ports.ts';
 
 export interface ReviewView {
   readonly id: string;
@@ -151,5 +152,44 @@ export class GetContractFileHandler {
     if (!fileId) return none;
     const file = await this.files.get(fileId, opts);
     return file ? ok(file) : none;
+  }
+}
+
+/**
+ * The Deal step's document: the baseline with this contract's values, and the label of each blank still empty.
+ * Built on request and never stored; the baseline's own values never reach the page.
+ */
+export class GetDraftPreviewHandler {
+  private readonly contracts: ContractRepository;
+  private readonly standards: ApprovedStandards;
+  private readonly files: FileStore;
+  private readonly writer: DocumentWriter;
+  constructor(
+    contracts: ContractRepository,
+    standards: ApprovedStandards,
+    files: FileStore,
+    writer: DocumentWriter,
+  ) {
+    this.contracts = contracts;
+    this.standards = standards;
+    this.files = files;
+    this.writer = writer;
+  }
+  async execute(
+    q: { readonly contractId: string },
+    { signal }: HandlerOptions = {},
+  ): Promise<Result<Pick<StoredFile, 'fileName' | 'bytes'>>> {
+    const opts = signal ? { signal } : {};
+    const c = await this.contracts.get(q.contractId, opts);
+    if (!c) return err(appError('contracts.not_found', 'This contract does not exist.'));
+    const s = await this.standards.get(c.standardId, opts);
+    if (!s) return err(appError('contracts.standard_not_found', 'The standard of this contract is missing.'));
+    const plan = planDraftPreview(s, c);
+    const stored = await this.files.get(s.baselineFileId, opts);
+    const pkg = stored ? readPackage(stored.bytes) : null;
+    const written = pkg?.ok ? this.writer.write(pkg.value, plan.edits, plan.title) : null;
+    if (!written?.ok)
+      return err(appError('contracts.preview_failed', 'The preview of this contract could not be built.'));
+    return ok({ fileName: plan.fileName, bytes: written.value });
   }
 }

@@ -9,7 +9,7 @@ export interface HighlightLayer {
   /** Emitted back on click, e.g. a field or term id. */
   readonly id: string;
   readonly values: readonly string[];
-  readonly className: 'cc-blank' | 'cc-deviation' | 'cc-sensitive';
+  readonly className: 'cc-blank' | 'cc-empty' | 'cc-deviation' | 'cc-sensitive';
 }
 
 const props = defineProps<{ url: string; layers: readonly HighlightLayer[] }>();
@@ -102,6 +102,11 @@ onBeforeUnmount(() => {
 </template>
 
 <style>
+.cc-viewer .cc-empty {
+  background: #eef0f3;
+  outline: 1px dashed #9aa3af;
+  cursor: pointer;
+}
 .cc-viewer .cc-blank {
   background: #e6f4fa;
   cursor: pointer;

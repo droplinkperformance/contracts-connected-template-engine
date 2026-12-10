@@ -1,6 +1,7 @@
 import type { TextEdit } from '../../documents/index.ts';
 import { amountFigures, amountInWords, percentWording } from '../../shared/domain/words.ts';
 import { fieldByCode, type Standard } from '../../standards/index.ts';
+import { runValueChecks } from './checks.ts';
 import type { Contract } from './contract.ts';
 import { effectiveValue, fieldType, longDate, normaliseAmount } from './values.ts';
 
@@ -67,7 +68,11 @@ export function contractFileName(contract: Contract): string {
 }
 
 /** Edits for every place of every blank, the document title (BR-53), and what the leftover check must look for (BR-36f). */
-export function planGeneration(standard: Standard, contract: Contract): GenerationPlan {
+export function planGeneration(
+  standard: Standard,
+  contract: Contract,
+  valueOf: (field: string) => string = (field) => formatValue(contract, field),
+): GenerationPlan {
   const edits: TextEdit[] = [];
   const oldValues: string[] = [];
   const authorisedReuse: string[] = [];
@@ -80,7 +85,7 @@ export function planGeneration(standard: Standard, contract: Contract): Generati
     if (!isSignatureDate && (!decision || decision.classification === 'fixed' || !decision.field)) continue;
 
     const field = isSignatureDate ? null : decision!.field!;
-    const value = field ? formatValue(contract, field) : ''; // BR-21: signature dates are left empty
+    const value = field ? valueOf(field) : ''; // BR-21: signature dates are left empty
     for (const o of term.occurrences) {
       const placed = o.form === 'capitals' ? value.toUpperCase() : value;
       edits.push({ part: o.part, node: o.node, start: o.start, end: o.end, value: placed });
@@ -105,9 +110,7 @@ export function planGeneration(standard: Standard, contract: Contract): Generati
 
   const titleDecided =
     template && standard.decisions.some((d) => d.field === template.field && d.classification !== 'fixed');
-  const title = titleDecided
-    ? `${template.before}${formatValue(contract, template.field)}${template.after}`
-    : null;
+  const title = titleDecided ? `${template.before}${valueOf(template.field)}${template.after}` : null;
   return {
     edits,
     title,
@@ -116,4 +119,25 @@ export function planGeneration(standard: Standard, contract: Contract): Generati
     authorisedReuse: [...new Set(authorisedReuse)],
     placements,
   };
+}
+
+/** How an empty or not yet valid blank reads in the draft preview: its label, never a value from another file. */
+export const blankLabel = (field: string): string => `[${fieldByCode(field)?.label ?? field}]`;
+
+/**
+ * The Deal step's preview of this contract: each blank shows this contract's value once it is valid, otherwise
+ * its label. The baseline's own values are never shown: they belong to another company's contract.
+ */
+export function planDraftPreview(standard: Standard, contract: Contract): GenerationPlan {
+  const notReady = new Set(
+    runValueChecks(standard, contract)
+      .filter((f) => f.severity === 'error' && f.relatedFields.length === 1)
+      .flatMap((f) => f.relatedFields),
+  );
+  const source = (field: string) => (field === 'scope_amount_in_words' ? 'scope_amount' : field);
+  return planGeneration(standard, contract, (field) =>
+    notReady.has(source(field)) || !effectiveValue(contract, source(field))
+      ? blankLabel(field)
+      : formatValue(contract, field),
+  );
 }

@@ -69,6 +69,10 @@ const contract = (over: Partial<ContractView> = {}): ContractView => ({
   hasCurrentFile: false,
   readsAs: {},
   standardApprovedAt: '2026-12-10T10:00:00Z',
+  preview: [
+    { field: 'selling_company_name', value: '[Subcontractor Name]' },
+    { field: 'effective_date', value: '[Effective Date]' },
+  ],
   ...over,
 });
 
@@ -110,6 +114,32 @@ afterEach(() => {
 });
 
 describe('Fill in the deal', () => {
+  it('should preview this contract with blank labels and never the baseline company values', async () => {
+    const palmetto = {
+      id: 's1',
+      decisions: [{ termId: 't1', classification: 'per_deal', field: 'selling_company_name' }],
+      terms: [
+        {
+          id: 't1',
+          baselineValue: 'Palmetto Drywall & Framing Co.',
+          places: [{ where: 'body', form: 'as_is' }],
+        },
+      ],
+    } as unknown as StandardView;
+    serve({ '/api/contracts/c1': contract(), '/api/standards/s1': palmetto });
+    const { w } = await mountPage(DealPage);
+
+    const viewer = w.findComponent({ name: 'DocumentViewer' });
+    expect(viewer.props('url')).toBe('/api/contracts/c1/draft?v=0');
+    const layers = viewer.props('layers') as Array<{ id: string; values: string[]; className: string }>;
+    expect(JSON.stringify(layers)).not.toContain('Palmetto');
+    expect(layers).toContainEqual({
+      id: 'selling_company_name',
+      values: ['[Subcontractor Name]'],
+      className: 'cc-empty',
+    });
+  });
+
   it('should leave the Effective Date empty and offer Today, which fills it only when clicked', async () => {
     const calls = serve({ '/api/contracts/c1': contract(), '/api/standards/s1': standard });
     const { w } = await mountPage(DealPage);

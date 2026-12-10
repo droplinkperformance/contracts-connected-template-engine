@@ -3,7 +3,7 @@ import type { HandlerOptions } from '../../../shared/ports.ts';
 import { fieldByCode } from '../../../standards/index.ts';
 import { runValueChecks, type Finding } from '../../domain/checks.ts';
 import { proposalsFor, type Contract } from '../../domain/contract.ts';
-import { formatValue } from '../../domain/generation.ts';
+import { formatValue, planDraftPreview } from '../../domain/generation.ts';
 import {
   blankFields,
   COMPUTED_FIELDS,
@@ -36,6 +36,8 @@ export interface ContractView {
   /** How computed and confirmed values read in the document (BR-27a, BR-33): shown read-only. */
   readonly readsAs: Readonly<Record<string, string>>;
   readonly standardApprovedAt: string | null;
+  /** What each blank reads in the Deal preview: this contract's value, or the blank's label while empty. */
+  readonly preview: ReadonlyArray<{ readonly field: string; readonly value: string }>;
 }
 
 function readsAs(c: Contract): Record<string, string> {
@@ -92,6 +94,7 @@ export class GetContractHandler {
       hasCurrentFile: c.state === 'ready',
       readsAs: readsAs(c),
       standardApprovedAt: s.approval?.approvedAt ?? null,
+      preview: planDraftPreview(s, c).placements.map((p) => ({ field: p.field, value: p.value })),
     });
   }
 }

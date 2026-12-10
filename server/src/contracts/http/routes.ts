@@ -12,7 +12,11 @@ import type {
   GenerateAndCheckHandler,
   MarkReadyHandler,
 } from '../application/commands/generate-and-ready.ts';
-import type { GetContractFileHandler, GetReviewHandler } from '../application/queries/review.ts';
+import type {
+  GetContractFileHandler,
+  GetDraftPreviewHandler,
+  GetReviewHandler,
+} from '../application/queries/review.ts';
 
 export interface ContractsHandlers {
   readonly createContract: CreateContractHandler;
@@ -25,6 +29,7 @@ export interface ContractsHandlers {
   readonly markReady: MarkReadyHandler;
   readonly getReview: GetReviewHandler;
   readonly getFile: GetContractFileHandler;
+  readonly getDraft: GetDraftPreviewHandler;
 }
 
 const invalid = { code: 'request.invalid', message: 'Invalid request.' };
@@ -111,6 +116,16 @@ export function registerContractsRoutes(app: FastifyInstance, h: ContractsHandle
   app.get<{ Params: { id: string } }>('/api/contracts/:id/review', async (request, reply) => {
     const r = await h.getReview.execute({ contractId: request.params.id });
     return r.ok ? r.value : sendError(reply, request, r.error);
+  });
+
+  app.get<{ Params: { id: string } }>('/api/contracts/:id/draft', async (request, reply) => {
+    const r = await h.getDraft.execute({ contractId: request.params.id });
+    if (!r.ok) return sendError(reply, request, r.error);
+    return reply
+      .type(DOCX)
+      .header('cache-control', 'no-store')
+      .header('content-disposition', `inline; filename*=UTF-8''${encodeURIComponent(r.value.fileName)}`)
+      .send(Buffer.from(r.value.bytes));
   });
 
   for (const [path, which, disposition] of [

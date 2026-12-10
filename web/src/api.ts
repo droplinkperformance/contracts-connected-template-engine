@@ -201,6 +201,8 @@ export interface ContractView {
   hasCurrentFile: boolean;
   readsAs: Record<string, string>;
   standardApprovedAt: string | null;
+  /** What each blank reads in the Deal preview: this contract's value, or `[Label]` while it is empty. */
+  preview: Array<{ field: string; value: string }>;
 }
 
 /** Today in the user's time zone, as an ISO date (YYYY-MM-DD). */

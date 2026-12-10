@@ -273,4 +273,41 @@ describe('views for the Standard and Deal screens', () => {
       retainage_percentage: 'five percent (5%)',
     });
   });
+
+  it('should preview the Deal with this contract values or blank labels, never the baseline company data', async () => {
+    const app = await newApp();
+    const standardId = await approveStandard(app);
+    const id = (await app.inject({ method: 'POST', url: '/api/contracts', payload: { standardId } })).json()
+      .contractId as string;
+    await call(app, id).set([
+      { field: 'selling_company_name', value: 'Bayside Concrete Co.', origin: 'typed' },
+    ]);
+
+    const r = await app.inject({ method: 'GET', url: `/api/contracts/${id}/draft` });
+
+    expect(r.statusCode).toBe(200);
+    expect(r.headers['content-disposition']).toMatch(/^inline;/);
+    const parts = unzipSync(new Uint8Array(r.rawPayload));
+    const text = Object.entries(parts)
+      .filter(([name]) => name.endsWith('.xml'))
+      .map(([, bytes]) => strFromU8(bytes).replace(/<[^>]+>/g, ''))
+      .join('\n');
+    for (const palmetto of ['Palmetto Drywall', 'Angela Brooks-Whitfield', '412,750', 'NB-2026-047-SC-005'])
+      expect(text).not.toContain(palmetto);
+    expect(text).toContain('Bayside Concrete Co.');
+    expect(text).toContain('[Subcontractor Signer Name]');
+    expect(text).toContain('[Contract Sum]');
+
+    const view = (await app.inject({ method: 'GET', url: `/api/contracts/${id}` })).json();
+    expect(view.preview).toContainEqual({ field: 'selling_company_name', value: 'Bayside Concrete Co.' });
+    expect(view.preview).toContainEqual({ field: 'retainage_percentage', value: '[Retainage]' });
+  });
+
+  it('should show every value and no label in the Deal preview once the deal is complete', async () => {
+    const app = await newApp();
+    const id = await contractWithDeal(app);
+    const view = (await app.inject({ method: 'GET', url: `/api/contracts/${id}` })).json();
+    expect(view.preview.filter((p: { value: string }) => p.value.startsWith('['))).toEqual([]);
+    expect(view.preview).toContainEqual({ field: 'retainage_percentage', value: 'five percent (5%)' });
+  });
 });

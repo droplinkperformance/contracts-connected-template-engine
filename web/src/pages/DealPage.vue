@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Deal step: Fill in the deal (screens.md section 5, Figma "Deal · Fill in the deal").
 // Rules: BR-16, 20, 21, 26, 27a, 28 to 33, 36d, 37a, 51.
-import { computed, nextTick, onMounted, ref } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import {
   api,
@@ -101,28 +101,37 @@ const locked = computed(() => contract.value?.state === 'ready' && !unlocked.val
 const labelOf = (field: string | null) => fields.value.find((f) => f.field === field)?.label ?? '';
 
 const termsByField = computed(() => {
-  const out = new Map<
-    string,
-    { value: string; capitals: boolean; places: Array<{ where: string; form: string }> }
-  >();
+  const out = new Map<string, { capitals: boolean; places: Array<{ where: string; form: string }> }>();
   for (const d of standard.value?.decisions ?? []) {
     if (!d.field || d.classification === 'fixed') continue;
     const t = standard.value?.terms.find((x) => x.id === d.termId);
     if (t)
       out.set(d.field, {
-        value: t.baselineValue,
         capitals: t.places.some((p) => p.form === 'capitals'),
         places: t.places,
       });
   }
   return out;
 });
+// The preview is this contract's own document (never the baseline company's values). It is rebuilt when she
+// moves to another section, so the page does not reload the document under her while she types.
+const previewVersion = ref(0);
+const shownPreview = ref<ContractView['preview']>([]);
+watch(section, () => {
+  shownPreview.value = contract.value?.preview ?? [];
+  previewVersion.value++;
+});
 const layers = computed<HighlightLayer[]>(() =>
-  [...termsByField.value].map(([field, t]) => ({
-    id: field,
-    values: t.capitals ? [t.value, t.value.toUpperCase()] : [t.value],
-    className: fields.value.find((f) => f.field === field)?.sensitive ? 'cc-sensitive' : 'cc-blank',
-  })),
+  shownPreview.value.map(({ field, value }) => {
+    const capitals = termsByField.value.get(field)?.capitals ?? false;
+    const f = fields.value.find((x) => x.field === field);
+    const empty = value === `[${f?.label ?? field}]`;
+    return {
+      id: field,
+      values: capitals ? [value, value.toUpperCase()] : [value],
+      className: empty ? 'cc-empty' : f?.sensitive ? 'cc-sensitive' : 'cc-blank',
+    };
+  }),
 );
 const alsoIn = computed(() =>
   [...termsByField.value].flatMap(([field, t]) =>
@@ -143,6 +152,7 @@ function displayValue(field: string, capitals: boolean) {
 async function load() {
   const c = await api.get<ContractView>(`/api/contracts/${props.id}`);
   contract.value = c;
+  if (!shownPreview.value.length) shownPreview.value = c.preview;
   // Saves run on blur while she is already typing in the next field: never overwrite the field in focus.
   const editing = document.activeElement?.id?.replace(/^field-/, '');
   const next: Record<string, string> = {};
@@ -310,7 +320,8 @@ onMounted(async () => {
           </div>
           <DocumentViewer
             v-else
-            :url="`/api/standards/${contract.standardId}/baseline`"
+            :key="previewVersion"
+            :url="`/api/contracts/${contract.id}/draft?v=${previewVersion}`"
             :layers="layers"
             @select="focusField"
           />
