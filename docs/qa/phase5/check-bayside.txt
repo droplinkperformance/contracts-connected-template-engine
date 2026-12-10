@@ -1,0 +1,27 @@
+file: Subcontract NB-2026-047-SC-006 - Bayside Concrete Co.docx  bytes: 40963  sha256: 3f84111c78d5acb9d4b3629f2a8308ca555268c22c378ad856e3a55163eb9c96
+type: Microsoft Word 2007+
+--- parts (19)
+parts | same part names as the baseline | PASS
+old-values | no Palmetto value in any of the parts (18 values searched, raw and tag-stripped) | PASS
+file-name | Subcontract NB-2026-047-SC-006 - Bayside Concrete Co.docx | PASS
+placeholders | no [label] placeholder left | PASS
+new: Bayside Concrete Co. | 3 occurrence(s) in body, header and footer | PASS
+new: BAYSIDE CONCRETE CO. | 1 occurrence(s) in body, header and footer | PASS
+new: 5100 Gandy Blvd, Tampa, FL 33611 | 2 occurrence(s) in body, header and footer | PASS
+new: Luis Ferreira | 2 occurrence(s) in body, header and footer | PASS
+new: Owner | 8 occurrence(s) in body, header and footer | PASS
+new: NB-2026-047-SC-006 | 2 occurrence(s) in body, header and footer | PASS
+new: November 20, 2026 | 1 occurrence(s) in body, header and footer | PASS
+new: June 22, 2026 | 1 occurrence(s) in body, header and footer | PASS
+new: July 13, 2026 | 1 occurrence(s) in body, header and footer | PASS
+new: $638,000.00 | 1 occurrence(s) in body, header and footer | PASS
+new: Six Hundred Thirty-Eight Thousand and 00/100 Dollars | 1 occurrence(s) in body, header and footer | PASS
+new: CGC1533310 | 1 occurrence(s) in body, header and footer | PASS
+new: Concrete Work | 1 occurrence(s) in body, header and footer | PASS
+new: Concrete foundations and slab on grade. | 1 occurrence(s) in body, header and footer | PASS
+new: five percent (5%) | 1 occurrence(s) in body, header and footer | PASS
+new: Lakewood Elementary School Addition | 3 occurrence(s) in body, header and footer | PASS
+title | <dc:title>Subcontract NB-2026-047-SC-006</dc:title> | PASS
+well-formed | every XML part parses | PASS
+--- signature dates (text around 'Date:')
+Date: Title: OwnerDate: 

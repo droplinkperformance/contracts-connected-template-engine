@@ -1,0 +1,22 @@
+ ✓ test/contracts/generation.test.ts > generated Word file (AC-M4, AC-M5, AC-M6) > SC3, SC4, AC-M10: palmetto baseline with the Bayside deal passes every level with no old value 33ms
+ ✓ test/contracts/generation.test.ts > generated Word file (AC-M4, AC-M5, AC-M6) > SC3, SC4, AC-M10: gulfstream baseline with the Bayside deal passes every level with no old value 33ms
+ ✓ test/contracts/generation.test.ts > generated Word file (AC-M4, AC-M5, AC-M6) > SC3, SC4, AC-M10: summit baseline with the Bayside deal passes every level with no old value 31ms
+ ✓ test/contracts/generation.test.ts > generated Word file (AC-M4, AC-M5, AC-M6) > SC3, SC4, AC-M10: palmetto baseline with the second deal deal passes every level with no old value 29ms
+ ✓ test/contracts/generation.test.ts > generated Word file (AC-M4, AC-M5, AC-M6) > SC3, SC4, AC-M10: gulfstream baseline with the second deal deal passes every level with no old value 28ms
+ ✓ test/contracts/generation.test.ts > generated Word file (AC-M4, AC-M5, AC-M6) > SC3, SC4, AC-M10: summit baseline with the second deal deal passes every level with no old value 29ms
+ ✓ test/journey.http.test.ts > happy path over HTTP (R5: replaces the Playwright path; AC-M3, AC-M8, AC-M9, AC-M12) > AC-M10: the second deal reaches Ready with gulfstream as baseline 39ms
+ ✓ test/journey.http.test.ts > happy path over HTTP (R5: replaces the Playwright path; AC-M3, AC-M8, AC-M9, AC-M12) > AC-M10: the second deal reaches Ready with summit as baseline 39ms
+ ✓ test/journey.http.test.ts > Ready is refused on the server (AC-M7) > when a value has a character a Word file cannot hold (regression: review 2026-12-10) 18ms
+ ✓ test/delivery/send.http.test.ts > simulated send (N2: BR-45, 46, 47a, 48a, 49, 50a) > should record a failed attempt and leave the contract Ready 40ms
+ ✓ test/journey.http.test.ts > Ready is refused on the server (AC-M7) > when the generated file fails the integrity check (shown with a tampered file) 48ms
+ ✓ test/journey.http.test.ts > views for the Standard and Deal screens > should serve the baseline Word file of a standard and 404 for an unknown one 18ms
+ ✓ test/journey.http.test.ts > views for the Standard and Deal screens > should give the catalog labels and the wording statement with the standard 16ms
+ ✓ test/journey.http.test.ts > views for the Standard and Deal screens > should show how the amount and the confirmed retainage read, and nothing before they are entered 32ms
+ ✓ test/journey.http.test.ts > views for the Standard and Deal screens > should preview the Deal with this contract values or blank labels, never the baseline company data 29ms
+ ✓ test/journey.http.test.ts > views for the Standard and Deal screens > should show every value and no label in the Deal preview once the deal is complete 16ms
+ ✓ test/journey.http.test.ts > paste deal notes (N1, BR-27b, BR-04) > should propose values with their source text and change nothing until she confirms 20ms
+ ✓ test/journey.http.test.ts > paste deal notes (N1, BR-27b, BR-04) > should record a confirmed proposal as from her notes, with the text it came from 20ms
+ ✓ test/journey.http.test.ts > paste deal notes (N1, BR-27b, BR-04) > should refuse empty notes as an invalid request 17ms
+ ✓ test/contracts/reopen.superdoc.test.ts > reopen with the SuperDoc SDK (SC5) > should open the generated Bayside file and read the new values in body and title 1118ms
+ Test Files  4 passed (4)
+      Tests  33 passed (33)

@@ -1,0 +1,46 @@
+E-01 | Unknown contract gives Problem Details with a correlation id | 404 contracts.not_found type=application/problem+json; charset=utf-8 x-correlation-id=present | PASS
+E-02 | Invalid body is refused with request.invalid | 400 request.invalid | PASS
+M1-E1 | A standard from one file is refused (BR-05a) | 422 standards.needs_two_files | PASS
+M1-01 | Three sample files are accepted | 201 files=3 | PASS
+M1-02 | A standard draft starts with Palmetto as the baseline | 201 | PASS
+M2-01 | Approval is refused while the differing term is unclassified | 422 standards.unclassified_terms | PASS
+M2-02 | Approval is refused without the wording statement | 422 standards.wording_not_confirmed | PASS
+M2-03 | Approval succeeds once both are done | 200 | PASS
+M1-03 | An approved standard cannot be changed (BR-24a) | 409 standards.already_approved | PASS
+     standard keys: id, status, files, baselineFileId, terms, inTitle, limits, decisions, approval, catalog, wordingStatement
+M3-01 | A contract starts from the approved standard | 201 | PASS
+     first proposal: {"field":"selling_company_name","value":"Bayside Concrete Co.","source":"Bayside Concrete Co. for the Lakewood Elementary School Addition project.","current":null}
+N1-01 | The brief paragraph gives proposals, each with the piece of the notes it came from (markdown asterisks removed) | 200 proposals=10 [selling_company_name, project_name, scope_description, scope_amount, project_estimated_start_date, project_estimated_end_date, selling_company_default_signer_name, selling_company_default_signer_title, selling_company_issuing_office_address, selling_company_license_number] | PASS
+N1-02 | Nothing is stored before confirmation | contract unchanged=true | PASS
+N1-03 | A reordered paragraph for another deal also gives proposals | 200 proposals=10 [selling_company_default_signer_name, selling_company_default_signer_title, selling_company_license_number, selling_company_name, project_estimated_end_date, scope_amount, project_estimated_start_date, selling_company_issuing_office_address, project_name, scope_description] | PASS
+N1-04 | Unlabelled prose gives no proposal | 200 proposals=0 | PASS
+R-01 | Draft preview of an empty contract has no Palmetto value (f6b0d82) | 200 palmetto values found=false | PASS
+M7-01 | Ready is refused while required blanks are empty | 422 contracts.must_fix_open mustFix=18 | PASS
+N2-E1 | Send is refused from Draft | 422 delivery.not_ready | PASS
+M7-02 | Ready is refused while retainage is unconfirmed | set=200 ready=422 contracts.must_fix_open mustFix=1 | PASS
+M7-03 | Ready is refused when completion precedes start | ready=422 contracts.must_fix_open mustFix=1 | PASS
+M7-04 | Ready is refused when the number equals an uploaded file's | ready=422 contracts.must_fix_open mustFix=1 | PASS
+M8-01 | 5% against the 10% standard raises one warning to acknowledge | generate=200 mustFix=0 toAcknowledge=1 fileCheck.passed=true | PASS
+M8-02 | Ready is refused while the warning is open | 422 contracts.warnings_open | PASS
+M8-03 | The warning can be acknowledged | ack=200 toAcknowledge=0 acknowledged=1 | PASS
+M8-04 | Changing retainage clears the acknowledgement | toAcknowledge=1 acknowledged=0 | PASS
+M8-05 | Changing it back to 5% does not restore the acknowledgement | toAcknowledge=1 | PASS
+M7-05 | Ready is refused without the review confirmation | 422 contracts.review_not_confirmed | PASS
+M9-00 | No file is offered for download before Ready | 404 contracts.file_not_found | PASS
+M3-02 | The contract reaches Ready | 200 state=ready | PASS
+M12-01 | The summary carries origins, the retainage comparison, the acknowledged warning, the file check and the wording confirmation | placements=19 origins=computed,confirmed,reused_from_file,same_as_signer,typed retainage=10->5 acknowledged=1 fileCheck.passed=true wording=present aiProposed=false | PASS
+M3-03 | The Ready file downloads with the expected name | 200 attachment; filename*=UTF-8''Subcontract NB-2026-047-SC-006 - Bayside Concrete Co.docx | PASS
+M9-01 | Changing a value of a Ready contract returns it to Draft | set=200 state=draft | PASS
+M9-02 | The earlier file is not offered as current | 404 contracts.file_not_found | PASS
+M9-03 | An acknowledgement the change did not affect stays valid (BR-43a); the file check ran again | state=draft toAcknowledge=0 fileCheck.passed=true | PASS
+M9-05 | Ready again needs a new review confirmation | 422 contracts.review_not_confirmed | PASS
+M9-04 | The contract can become Ready again | 200 | PASS
+N2-E2 | Send without confirmation is refused | 400 request.invalid | PASS
+N2-01 | Two submissions at once and a later one give one delivery with one recorded attempt | sends=200,200,200 distinct deliveryIds=1 attempts=1 outcome=delivered at=2026-12-10T19:33:50.349Z detail="Written to the local outbox as 02761d8a-59d4-43cc-8c19-6ed47a341705.json; no email left this machine." | PASS
+N2-02 | The recipient is fictional (.example) and marked so; message and attachment are recorded | to=luis.ferreira@bayside-concrete-co.example fictional=true subject="Subcontract NB-2026-047-SC-006 for signature" attachment="Subcontract NB-2026-047-SC-006 - Bayside Concrete Co.docx" | PASS
+N2-03 | The state reads Simulated sent | state=simulated_sent | PASS
+N2-04 | A sent contract is locked | 422 contracts.locked | PASS
+N2-05 | Retainage of a sent contract is locked too | 422 contracts.locked | PASS
+N2-06 | Download is still available after sending | 200 | PASS
+
+All cases passed.
