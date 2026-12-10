@@ -63,7 +63,8 @@ proves a decision wrong, I stop, tell you, and record the change in its ADR or d
 | 8 | Home, Fill in the deal, Ready, Change-a-Ready dialog | AC-M3, M9 (UI); BR-31, 32, 44, 49 | Component: no retainage preselected; Today offered, never prefilled |
 
 ## Clock (today, 2026-12-10, local -03)
-Anchor (inferred from the budget accounting, phases 1-3 counted as in `discovery.md:326-357`): the box started about 07:08. Phase 4 started 10:59.
+Anchor: the box started at 06:39 (user-confirmed in phase 5: the first message of the first session, 09:39:33Z). Phase 4 started 10:59.
+Correction made in phase 5: this line used to say "about 07:08", inferred from the budget accounting (phases 1-3 counted as in `discovery.md:326-357`). That inference was wrong by about half an hour.
 
 **Deadline clarified by the user at 14:35: the real deadline is 18:00 today.** The 12:08 / 12:26 times below
 were planning assumptions derived from the budget, not a missed deadline. Planned checkpoints, kept as recorded:
