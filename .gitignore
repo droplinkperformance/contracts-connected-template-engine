@@ -1,0 +1,10 @@
+node_modules/
+dist/
+data/
+coverage/
+*.log
+!spikes/docx/run-2026-12-10.log
+
+# Claude Code local files
+.claude/settings.local.json
+CLAUDE.local.md
