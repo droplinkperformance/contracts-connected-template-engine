@@ -64,20 +64,31 @@ proves a decision wrong, I stop, tell you, and record the change in its ADR or d
 
 ## Clock (today, 2026-12-10, local -03)
 Anchor (inferred from the budget accounting, phases 1-3 counted as in `discovery.md:326-357`): the box started about 07:08. Phase 4 started 10:59.
+
+**Deadline clarified by the user at 14:35: the real deadline is 18:00 today.** The 12:08 / 12:26 times below
+were planning assumptions derived from the budget, not a missed deadline. Planned checkpoints, kept as recorded:
+| Checkpoint | Planned (assumption) | Actual |
+|---|---|---|
+| Plan approved | 11:12 | 11:12 |
+| Slice 1 done (incl. /project-setup) | 11:35 | |
+| Slices 2-3 | 11:52 | 11:53 (`ed995b5`) |
+| Slices 4-5 | 12:10 | 12:04 (`a267dfd`) |
+| Slice 6 screenshot | 12:16 | 14:29 |
+| Slices 7-8 | 12:26 | |
+
+Time budget in force (user-confirmed, 14:35):
 | Checkpoint | Time | Rule |
 |---|---|---|
-| Plan approved | 11:12 | Waiting time counts (A12) |
-| Slice 1 done (incl. /project-setup) | 11:35 | |
-| Slices 2-3 | 11:52 | |
-| Slices 4-5 | 12:10 | |
-| Slice 6 screenshot | 12:16 | |
-| Slices 7-8 | 12:26 | |
-| **Cut-off for Next / T items: 12:08** | five hours elapsed (earlier than minute 105 = 12:44) | No N or T item starts after it. Since Must cannot pass before it, **no Next item is built in phase 4** |
-| **Hard end of phase 4 → phase 5: 12:26** | | Phase 5 time is never borrowed; whatever is unfinished is listed as not delivered |
-Degradation order if behind schedule (user-confirmed, applied without asking): (a) slices 7 and 8 get a plain, functional
-look; visual polish goes to the Review screen only; (b) slice 2 detection covers the three supplied files well and states
-the limit for other families, no extra generality; (c) never cut a Must rule, server tests or integrity checks.
-I stop and ask only if a Must AC itself is at risk or the 12:26 hard end is threatened.
+| **Cut-off for starting any Next (P1) item: 15:45** | | Only with the user's explicit approval; never Postgres, Redis or Mailpit unasked |
+| **Hard end of phase 4 → phase 5: 16:15** | | Whatever is unfinished is listed as not delivered |
+| Phase 5 | 16:15-17:30 | Runs in a new session |
+| Buffer | 17:30-18:00 | Backup and push |
+
+Degradation order (user-confirmed at plan approval): (a) slices 7 and 8 get a plain, functional look; (b) slice 2
+detection covers the three supplied files well and states the limit; (c) never cut a Must rule, server tests or
+integrity checks. **Superseded for (a) at 14:35:** slices 7 and 8 are built as designed (screens.md and the Figma key
+frames), with the Review screen's tokens and components. SuperDoc value highlights are timeboxed to 30 minutes and
+otherwise kept as a known limitation. I stop and ask only if a Must AC itself is at risk or the 16:15 hard end is threatened.
 
 ## Risks and assumptions
 - 78 Must minutes for 8 slices is very tight (inferred). The server core comes first (slices 1-5), so every AC is proven by tests even if the UI is short.
