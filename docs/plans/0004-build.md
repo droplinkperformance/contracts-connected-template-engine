@@ -87,7 +87,7 @@ I stop and ask only if a Must AC itself is at risk or the 12:26 hard end is thre
 
 ## Definition of done (per slice and at the end)
 `pnpm lint` · `pnpm typecheck` · `pnpm test` · `pnpm build` · `pnpm format:check` all green.
-`docker compose up --build` serves the app, and `curl -fsS http://127.0.0.1:3000/api/health` succeeds. Conventional Commit, no push.
+`docker compose up --build` serves the app, and `curl -fsS http://127.0.0.1:3100/api/health` succeeds. Conventional Commit, no push.
 Commands get confirmed by `/project-setup`. Review and QA verdicts come in phase 5.
 
 ## Delivery

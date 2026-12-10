@@ -1,0 +1,24 @@
+@import 'tailwindcss';
+
+/* Visual direction tokens, docs/design/screens.md section 1. Fonts: system stack (no font dependency). */
+@theme {
+  --color-ink: #0f1f2e;
+  --color-mu: #0f1f2e99;
+  --color-mu2: #0f1f2e6b;
+  --color-line: #0f1f2e1a;
+  --color-line2: #0f1f2e29;
+  --color-ground: #f5f7f9;
+  --color-ground2: #eef2f5;
+  --color-blue: #0996d3;
+  --color-deep: #0773a2;
+  --color-pale: #e6f4fa;
+  --color-navy: #122448;
+  --color-navy2: #183060;
+  --color-green: #249e6b;
+  --color-amber: #bd7b0a;
+  --color-red: #d9686e;
+  --font-sans: 'Montserrat', ui-sans-serif, system-ui, sans-serif;
+  --font-ui: 'Geist', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --ease-brand: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
