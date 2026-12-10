@@ -1,5 +1,5 @@
 # 0004 — Phase 4 build: Must (P0) journey in vertical slices
-Status: Done (2026-12-10 15:30; handoff in `docs/handoff/0004-phase4-to-phase5.md`). Approved 2026-12-10 by the user, with three changes: degradation order, test dependencies, rest as written
+Status: Done (2026-12-10 15:45; handoff in `docs/handoff/0004-phase4-to-phase5.md`). Approved 2026-12-10 by the user, with three changes: degradation order, test dependencies, rest as written
 
 ## Mission
 Build the P0 journey from `docs/product/discovery.md` (Must, AC-M1 to AC-M12) as ordered vertical slices.
@@ -76,6 +76,12 @@ were planning assumptions derived from the budget, not a missed deadline. Planne
 | Slice 6 screenshot | 12:16 | 14:29 (commit `3d4d7b1` 14:36) |
 | Slices 7-8 | 12:26 | 14:54 (`b4145d0`, `56621e3`) |
 | Journey fixes, N1 (approved by the user) | — | 15:28 (`f6b0d82`..`659f78f`) |
+| Proposal amounts and dates as written (BR-02) | — | 15:32 (`eaa98f2`) |
+| N2 simulated send (the user's decision, see below) | — | 15:36 (`af89968`, merged into `main` 15:44) |
+
+**N2 decision (user-confirmed):** starting N2 was the user's decision at 15:15. It was built directly from the
+discovery rules (BR-44, 45, 46, 47a, 48a, 49, 50a) and ADR 0005, without a separate plan document or plan
+approval. The shell clock showed the N2 work starting at 15:32 (inferred from `date` output).
 
 Time budget in force (user-confirmed, 14:35):
 | Checkpoint | Time | Rule |
