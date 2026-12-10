@@ -248,6 +248,16 @@ Open questions:
 - OQ6 How an empty signature date is presented: phase 3. OQ7 Whether the last-modified property should show
   when the contract was generated. OQ8 Folders with several families of contract.
 
+Answered in phase 2 (`docs/adr/0003-word-processing-and-integrity.md`):
+
+- OQ5: integrity has four levels, stated separately. Wording, structure and formatting markup outside the
+  approved blanks are enforced on the generated file. Rendered appearance (pagination, line breaks, fonts)
+  is never claimed; a longer value that moves a line or page break is not an integrity failure. In P0 the
+  only property the platform changes is the title.
+- OQ7: no. The last-modified property is left as it is in P0.
+- Refinement of BR-30 for P0: the scope description is one paragraph; pasted line breaks are reported as an
+  invalid value (BR-36d) instead of being altered. Multi-paragraph scope text is a P1 candidate.
+
 ## Success criteria
 
 The ten-minute measurement starts when Renee selects her first Word file and ends when the contract first
@@ -311,14 +321,19 @@ counted differently, the remaining phases keep the same proportions.
 | Phase | Budget | Content |
 |---|---|---|
 | 1 Discovery | 135 min (closing now) | This plan, `discovery.md`, two commits |
-| 2 Architecture and technology | 25 min | Decisions and ADRs only for what Must needs |
+| 2 Architecture and technology | 40 min (was 25) | Spike 15, decision proposal 10, ADRs and overview 15 |
 | 3 Design and screens | 25 min | Must screens only |
-| 4 Plan and implementation | 125 min | 10 plan, 90 Must built and validated, 25 Next |
+| 4 Plan and implementation | 110 min (was 125) | 10 plan, 90 Must built and validated, 10 Next (was 25) |
 | 5 Review, QA, delivery | 50 min | 10 review, 15 QA with the timed run and the manual open, 10 final `PRODUCT.md` and README, 10 AI history export and Bayside file, 5 margin |
 
 Cut-off in phase 4: no Next item starts before every Must acceptance criterion passes. No new Next item
 starts after minute 105 of phase 4, or once five hours have elapsed in total, whichever comes first. A Next
-item unfinished at minute 125 is left out and listed as not delivered. Phase 5 time is never borrowed.
+item unfinished at minute 110 is left out and listed as not delivered. Phase 5 time is never borrowed.
+
+Change made in phase 2 (user decision): 15 minutes moved from the Next allowance of phase 4 to phase 2, for
+a spike on the Word files before the architecture decisions. The technical backlog in
+`docs/architecture/overview.md` (T1 to T4) comes after the Must scope and follows the same cut-off rule;
+phase 4 decides how it interleaves with N1 to N10.
 
 ## Constraints for later phases
 
