@@ -7,6 +7,13 @@ import { FileStandardRepository } from './standards/infrastructure/standard-repo
 import { ImportFilesHandler } from './standards/application/import-files/import-files.ts';
 import { StartStandardHandler } from './standards/application/start-standard/start-standard.ts';
 import { GetStandardHandler } from './standards/application/get-standard/get-standard.ts';
+import { ListStandardsHandler } from './standards/application/get-standard/list-standards.ts';
+import {
+  ApproveClearMatchesHandler,
+  ApproveStandardHandler,
+  ClassifyTermHandler,
+  SetStandardValueHandler,
+} from './standards/application/decide/decide.ts';
 import type { StandardsHandlers } from './standards/http/routes.ts';
 
 export interface Adapters {
@@ -30,6 +37,11 @@ export function composeHandlers(a: Adapters): { standards: StandardsHandlers } {
       importFiles: new ImportFilesHandler(a.files),
       startStandard: new StartStandardHandler(a.files, a.standards, a.clock, a.ids),
       getStandard: new GetStandardHandler(a.standards),
+      listStandards: new ListStandardsHandler(a.standards),
+      classifyTerm: new ClassifyTermHandler(a.standards),
+      setStandardValue: new SetStandardValueHandler(a.standards),
+      approveClearMatches: new ApproveClearMatchesHandler(a.standards),
+      approveStandard: new ApproveStandardHandler(a.standards, a.clock),
     },
   };
 }
