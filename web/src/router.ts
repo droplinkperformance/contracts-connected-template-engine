@@ -27,7 +27,7 @@ export const routes: RouteRecordRaw[] = [
   {
     path: '/contracts/:id/deal',
     name: 'deal',
-    component: () => import('./pages/PlaceholderPage.vue'),
+    component: () => import('./pages/DealPage.vue'),
     props: true,
     meta: { step: 'deal' },
   },
@@ -41,7 +41,7 @@ export const routes: RouteRecordRaw[] = [
   {
     path: '/contracts/:id/ready',
     name: 'ready',
-    component: () => import('./pages/PlaceholderPage.vue'),
+    component: () => import('./pages/ReadyPage.vue'),
     props: true,
     meta: { step: 'ready' },
   },

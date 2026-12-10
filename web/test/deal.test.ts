@@ -1,0 +1,238 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { flushPromises, mount } from '@vue/test-utils';
+import { createMemoryHistory, createRouter } from 'vue-router';
+import DealPage from '../src/pages/DealPage.vue';
+import ReadyPage from '../src/pages/ReadyPage.vue';
+import { todayIso, type ContractView, type Review, type StandardView } from '../src/api';
+
+const contract = (over: Partial<ContractView> = {}): ContractView => ({
+  id: 'c1',
+  standardId: 's1',
+  state: 'draft',
+  returnedToDraftAt: null,
+  fields: [
+    {
+      field: 'selling_company_name',
+      label: 'Subcontractor Name',
+      type: 'text',
+      computed: false,
+      sensitive: false,
+      standardValue: null,
+    },
+    {
+      field: 'effective_date',
+      label: 'Effective Date',
+      type: 'date',
+      computed: false,
+      sensitive: false,
+      standardValue: null,
+    },
+    {
+      field: 'retainage_percentage',
+      label: 'Retainage',
+      type: 'percent',
+      computed: false,
+      sensitive: true,
+      standardValue: '10',
+    },
+    {
+      field: 'selling_company_notice_recipient',
+      label: 'Subcontractor Notice Recipient',
+      type: 'text',
+      computed: false,
+      sensitive: false,
+      standardValue: null,
+    },
+  ],
+  values: {},
+  sensitive: {},
+  proposals: [],
+  numbersInFiles: [],
+  findings: [
+    {
+      id: 'required_blank_empty:effective_date',
+      check: 'required_blank_empty',
+      severity: 'error',
+      field: 'effective_date',
+      message: 'This blank is empty.',
+      acknowledged: false,
+    },
+    {
+      id: 'sensitive_unconfirmed:retainage_percentage',
+      check: 'sensitive_unconfirmed',
+      severity: 'error',
+      field: 'retainage_percentage',
+      message: 'Confirm this term for this contract.',
+      acknowledged: false,
+    },
+  ],
+  hasCurrentFile: false,
+  readsAs: {},
+  standardApprovedAt: '2026-12-10T10:00:00Z',
+  ...over,
+});
+
+const standard = { id: 's1', decisions: [], terms: [] } as unknown as StandardView;
+
+function serve(routes: Record<string, unknown>) {
+  const calls: Array<[string, string, unknown]> = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      const method = init?.method ?? 'GET';
+      calls.push([method, url, init?.body ? JSON.parse(String(init.body)) : undefined]);
+      return { ok: true, status: 200, json: async () => (method === 'GET' ? routes[url] : {}) };
+    }),
+  );
+  return calls;
+}
+
+async function mountPage(component: typeof DealPage | typeof ReadyPage, query: Record<string, string> = {}) {
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: ['home', 'deal', 'review', 'ready'].map((name) => ({
+      path: `/${name}/:id?`,
+      name,
+      component: { template: '<div/>' },
+    })),
+  });
+  await router.push({ name: 'deal', params: { id: 'c1' }, query });
+  const w = mount(component, {
+    props: { id: 'c1' },
+    global: { plugins: [router], stubs: { DocumentViewer: true } },
+  });
+  await flushPromises();
+  return { w, router };
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('Fill in the deal', () => {
+  it('should leave the Effective Date empty and offer Today, which fills it only when clicked', async () => {
+    const calls = serve({ '/api/contracts/c1': contract(), '/api/standards/s1': standard });
+    const { w } = await mountPage(DealPage);
+    await w
+      .findAll('[data-test=section]')
+      .find((s) => s.text() === 'Dates')!
+      .trigger('click');
+    expect((w.get('[data-test=date-effective_date]').element as HTMLInputElement).value).toBe('');
+    await w.get('[data-test=today]').trigger('click');
+    await flushPromises();
+    expect(calls).toContainEqual([
+      'PUT',
+      '/api/contracts/c1/values',
+      { values: [{ field: 'effective_date', value: todayIso(), origin: 'typed' }] },
+    ]);
+  });
+
+  it('should preselect no retainage choice and show the standard value beside it', async () => {
+    serve({ '/api/contracts/c1': contract(), '/api/standards/s1': standard });
+    const { w } = await mountPage(DealPage);
+    await w
+      .findAll('[data-test=section]')
+      .find((s) => s.text() === 'Confirm on every contract')!
+      .trigger('click');
+    const card = w.get('[data-test=sensitive-card]');
+    expect(card.text()).toContain('Standard 10%');
+    expect((w.get('[data-test=use-standard]').element as HTMLInputElement).checked).toBe(false);
+    expect((w.get('[data-test=use-different]').element as HTMLInputElement).checked).toBe(false);
+  });
+
+  it('should confirm the standard value when chosen, and warn in amber when a different value is confirmed', async () => {
+    const calls = serve({ '/api/contracts/c1': contract(), '/api/standards/s1': standard });
+    const { w } = await mountPage(DealPage);
+    await w
+      .findAll('[data-test=section]')
+      .find((s) => s.text() === 'Confirm on every contract')!
+      .trigger('click');
+    await w.get('[data-test=use-standard]').trigger('change');
+    await flushPromises();
+    expect(calls).toContainEqual([
+      'PUT',
+      '/api/contracts/c1/sensitive/retainage_percentage',
+      { value: '10' },
+    ]);
+
+    serve({
+      '/api/contracts/c1': contract({
+        sensitive: { retainage_percentage: { value: '5', confirmedAt: 'x' } },
+        readsAs: { retainage_percentage: 'five percent (5%)' },
+      }),
+      '/api/standards/s1': standard,
+    });
+    const deviating = (await mountPage(DealPage)).w;
+    await deviating
+      .findAll('[data-test=section]')
+      .find((s) => s.text() === 'Confirm on every contract')!
+      .trigger('click');
+    expect((deviating.get('[data-test=use-different]').element as HTMLInputElement).checked).toBe(true);
+    expect(deviating.get('[data-test=sensitive-card]').text()).toContain('Reads: five percent (5%)');
+    expect(deviating.get('[data-test=sensitive-card]').text()).toContain(
+      'You will acknowledge it in Review.',
+    );
+  });
+
+  it('should send notices to the signer only when the box is ticked', async () => {
+    const calls = serve({ '/api/contracts/c1': contract(), '/api/standards/s1': standard });
+    const { w } = await mountPage(DealPage);
+    await w
+      .findAll('[data-test=section]')
+      .find((s) => s.text() === 'Notices')!
+      .trigger('click');
+    expect((w.get('[data-test=notices-to-signer]').element as HTMLInputElement).checked).toBe(false);
+    await w.get('[data-test=notices-to-signer]').setValue(true);
+    await flushPromises();
+    expect(calls).toContainEqual([
+      'PUT',
+      '/api/contracts/c1/values',
+      { values: [{ field: 'selling_company_notice_recipient', value: '', origin: 'same_as_signer' }] },
+    ]);
+  });
+
+  it('should count what is still empty and link Check and generate to Review', async () => {
+    serve({ '/api/contracts/c1': contract(), '/api/standards/s1': standard });
+    const { w } = await mountPage(DealPage);
+    expect(w.get('[data-test=left]').text()).toContain('Still empty (2)');
+    expect(w.get('[data-test=check-and-generate]').attributes('href')).toBe('/review/c1');
+  });
+
+  it('should ask before changing a Ready contract, and go back to Ready when kept', async () => {
+    serve({ '/api/contracts/c1': contract({ state: 'ready', findings: [] }), '/api/standards/s1': standard });
+    const { w, router } = await mountPage(DealPage);
+    expect(w.text()).toContain('Changing a value returns this contract to Draft.');
+    expect(w.find('[data-test=check-and-generate]').exists()).toBe(false);
+    await w.get('[data-test=dialog-cancel]').trigger('click');
+    await flushPromises();
+    expect(router.currentRoute.value.name).toBe('ready');
+  });
+});
+
+describe('Ready', () => {
+  const review = {
+    id: 'c1',
+    state: 'ready',
+    fileCheck: { ran: true, passed: true, levels: { textual: true }, leftovers: [], problems: [] },
+    legalWording: {
+      statement: 's',
+      by: 'Demonstration user (no login)',
+      at: '2026-12-10T10:00:00Z',
+      baselineFileName: 'a.docx',
+    },
+    fileName: 'Subcontract X - Y.docx',
+    readyAt: '2026-12-10T12:00:00Z',
+  } as unknown as Review;
+
+  it('should offer the download of the current file and ask before a change', async () => {
+    serve({ '/api/contracts/c1/review': review });
+    const { w, router } = await mountPage(ReadyPage);
+    expect(w.get('[data-test=download]').attributes('href')).toBe('/api/contracts/c1/file');
+    expect(w.get('[data-test=file-name]').text()).toBe('Subcontract X - Y.docx');
+    await w.get('[data-test=change-value]').trigger('click');
+    await w.get('[data-test=dialog-confirm]').trigger('click');
+    await flushPromises();
+    expect(router.currentRoute.value.name).toBe('deal');
+    expect(router.currentRoute.value.query.change).toBe('1');
+  });
+});

@@ -14,6 +14,7 @@ import {
 } from '../api';
 import PageHeader from '../components/PageHeader.vue';
 import ActionBar from '../components/ActionBar.vue';
+import AlsoInPill from '../components/AlsoInPill.vue';
 import DocumentViewer, { type HighlightLayer } from '../components/DocumentViewer.vue';
 import { link, mono, primary, secondary } from '../components/buttons';
 
@@ -26,7 +27,6 @@ const busy = ref(false);
 const cardIndex = ref(0);
 const reopened = ref<string[]>([]); // clear matches Renee chose to change
 const showClear = ref(false);
-const showAlso = ref(false);
 const showLimits = ref(false);
 const choosingLabel = ref(false);
 const standardValue = ref('');
@@ -59,7 +59,12 @@ const canConfirm = computed(
 );
 const alsoIn = computed(() =>
   (standard.value?.terms ?? []).flatMap((t) =>
-    t.places.filter((p) => p.where !== 'body').map((p) => ({ where: p.where, term: t, form: p.form })),
+    t.places
+      .filter((p) => p.where !== 'body')
+      .map((p) => ({
+        where: p.where,
+        value: p.form === 'capitals' ? t.baselineValue.toUpperCase() : t.baselineValue,
+      })),
   ),
 );
 const layers = computed<HighlightLayer[]>(() =>
@@ -194,30 +199,7 @@ onMounted(async () => {
 
     <div class="mx-auto grid max-w-[1440px] grid-cols-[minmax(0,1fr)_380px] gap-6 px-6 pt-4">
       <section class="min-w-0 overflow-x-auto rounded-xl bg-ground2 p-6" aria-label="Baseline">
-        <div v-if="alsoIn.length" class="mb-3 flex justify-center">
-          <div class="relative">
-            <button
-              type="button"
-              class="flex items-center gap-2 rounded-full border border-line2 bg-white px-3 py-1 text-[13px]"
-              :aria-expanded="showAlso"
-              @click="showAlso = !showAlso"
-            >
-              <span class="h-2 w-2 rounded-full bg-blue" />Also in {{ alsoIn.length }} places
-              <span class="text-mu2">▾</span>
-            </button>
-            <ul
-              v-if="showAlso"
-              class="absolute left-1/2 top-full z-20 mt-2 grid w-[420px] -translate-x-1/2 gap-1 rounded-xl border border-line bg-white p-3 text-[13px] shadow-lg"
-            >
-              <li v-for="(a, i) in alsoIn" :key="i" class="flex gap-3">
-                <span :class="[mono, 'w-20 shrink-0']">{{ a.where }}</span>
-                <span class="rounded bg-pale px-1">{{
-                  a.form === 'capitals' ? a.term.baselineValue.toUpperCase() : a.term.baselineValue
-                }}</span>
-              </li>
-            </ul>
-          </div>
-        </div>
+        <AlsoInPill :items="alsoIn" />
         <div class="mx-auto max-w-[860px] overflow-hidden rounded-xl bg-white shadow-sm">
           <div v-if="!standard" class="grid gap-3 p-12" aria-busy="true">
             <p class="text-mu">Comparing your files…</p>

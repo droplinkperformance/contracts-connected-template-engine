@@ -171,3 +171,38 @@ export const needsDecision = (t: StandardTerm) =>
 
 /** "ten percent (10%)" reads as "10%" in a compact list (Figma "Review the blanks"); other values unchanged. */
 export const shortValue = (v: string) => /\((\d+(?:\.\d+)?)%\)/.exec(v)?.[1]?.concat('%') ?? v;
+
+export interface ContractField {
+  field: string;
+  label: string;
+  type: 'text' | 'address' | 'date' | 'currency' | 'long_text' | 'percent';
+  computed: boolean;
+  sensitive: boolean;
+  standardValue: string | null;
+}
+
+export interface ContractValue {
+  value: string;
+  origin: 'typed' | 'reused_from_file' | 'same_as_signer';
+  sourceFile: string | null;
+}
+
+export interface ContractView {
+  id: string;
+  standardId: string;
+  state: 'draft' | 'ready';
+  returnedToDraftAt: string | null;
+  fields: ContractField[];
+  values: Record<string, ContractValue>;
+  sensitive: Record<string, { value: string; confirmedAt: string }>;
+  proposals: Array<{ field: string; value: string; sourceFile: string }>;
+  numbersInFiles: Array<{ fileName: string; value: string }>;
+  findings: Finding[];
+  hasCurrentFile: boolean;
+  readsAs: Record<string, string>;
+  standardApprovedAt: string | null;
+}
+
+/** Today in the user's time zone, as an ISO date (YYYY-MM-DD). */
+export const todayIso = (now = new Date()) =>
+  `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
