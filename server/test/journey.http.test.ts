@@ -157,6 +157,17 @@ describe('Ready is refused on the server (AC-M7)', () => {
       [{ field: 'scope_contract_number', value: 'NB-2026-047-SC-005', origin: 'typed' }],
       'number_from_uploaded_file',
     ],
+    [
+      'a value has a character a Word file cannot hold (regression: review 2026-12-10)',
+      [
+        {
+          field: 'scope_description',
+          value: 'Storefront glazing\u000Bfor the reading room.',
+          origin: 'typed',
+        },
+      ],
+      'invalid_value',
+    ],
   ])('when %s', async (_, values, check) => {
     const app = await newApp();
     const c = call(app, await contractWithDeal(app, SECOND_DEAL));

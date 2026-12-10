@@ -121,6 +121,24 @@ describe('value checks (ADR 0004; AC-M7, AC-M8)', () => {
     expect(ids(std, bayside(std))).toEqual(['warning:sensitive_deviation:retainage_percentage']);
   });
 
+  it('a value with a character a Word file cannot hold is a Must fix (regression: review 2026-12-10)', () => {
+    for (const bad of ['Concrete\u000Bfoundations', 'Concrete\u0001', 'Concrete\uFFFE', 'Concrete\uD800']) {
+      const c = unwrap(
+        setValues(bayside(std), std, [{ field: 'scope_description', value: bad, origin: 'typed' }], at),
+      );
+      expect(ids(std, c)).toContain('error:invalid_value:scope_description');
+    }
+    const fine = unwrap(
+      setValues(
+        bayside(std),
+        std,
+        [{ field: 'scope_description', value: 'Café & Söhne\t– 5 m²', origin: 'typed' }],
+        at,
+      ),
+    );
+    expect(ids(std, fine)).toEqual(['warning:sensitive_deviation:retainage_percentage']);
+  });
+
   it('runs the checks in a fixed order', () => {
     expect(CHECK_ORDER).toEqual([
       'required_blank_empty',

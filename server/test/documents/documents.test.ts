@@ -141,6 +141,19 @@ describe('documents: write and verify (ADR 0003)', () => {
     expect(report.problems).toEqual([]);
   });
 
+  it('refuses text that cannot be written as XML, such as a control character (regression: review 2026-12-10)', () => {
+    const baseline = mustRead(readSample('palmetto'));
+    // U+000B is what Word puts on the clipboard for a manual line break.
+    const edits = baysideEdits(baseline).map((e) =>
+      e.value === 'Bayside Concrete Co.' ? { ...e, value: 'Bayside\u000BConcrete Co.' } : e,
+    );
+    const written = writeDocument(baseline, edits, BAYSIDE_TITLE);
+    expect(written.ok).toBe(false);
+    if (!written.ok) expect(written.error.code).toBe('document.invalid_text');
+    const title = writeDocument(baseline, baysideEdits(baseline), 'Subcontract \u0001');
+    expect(title.ok).toBe(false);
+  });
+
   it('a change to fixed wording fails the textual level', () => {
     const { baseline, edits, bytes } = generateBayside();
     const tampered = mutate(bytes, 'word/document.xml', (x) =>

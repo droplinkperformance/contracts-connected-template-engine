@@ -1,4 +1,5 @@
 import type { Standard } from '../../standards/index.ts';
+import { isWritableXmlText } from '../../documents/index.ts';
 import type { Contract } from './contract.ts';
 import {
   blankFields,
@@ -82,6 +83,13 @@ const VALUE_CHECKS: readonly ValueCheck[] = [
             field: f,
             relatedFields: [f],
             message: 'Use a single paragraph, without line breaks.',
+          });
+        else if (!isWritableXmlText(v))
+          out.push({
+            severity: 'error',
+            field: f,
+            relatedFields: [f],
+            message: 'This value has a hidden character that a Word file cannot hold. Type it again.',
           });
         else if (type === 'date' && !parseIsoDate(v))
           out.push({ severity: 'error', field: f, relatedFields: [f], message: 'This is not a valid date.' });
