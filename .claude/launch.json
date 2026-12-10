@@ -1,0 +1,19 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "app",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "WEB_DIST=../web/dist",
+        "DATA_DIR=../data/dev",
+        "pnpm",
+        "--filter",
+        "@cc/server",
+        "start"
+      ],
+      "port": 3100,
+      "url": "http://127.0.0.1:3100"
+    }
+  ]
+}
