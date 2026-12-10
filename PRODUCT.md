@@ -80,22 +80,31 @@ like `5%` breaks the Deal screen; the simulated send is not safe against a failu
   had no field; retainage is the term Marcus named), Subcontractor Notice Recipient (the same person as the
   signer in every sample, but a separate role), General Contractor Notice Recipient (its counterpart, used
   from N8).
-- **Time.** The 6-hour box is about my work, so the comparable number is elapsed time minus recorded pauses.
+- **Time.** The 6-hour box is about my work, so the comparable number is elapsed time minus the recorded
+  pause. AI active time is context.
 
-  | Phase                                                                                            | Elapsed             |
-  | ------------------------------------------------------------------------------------------------ | ------------------- |
-  | 1 Discovery, 06:39 to 09:27                                                                      | 2h48                |
-  | 2 Architecture, 09:27 to 10:01                                                                   | 0h34                |
-  | 3 Design, 10:02 to 10:58                                                                         | 0h56                |
-  | 4 Build, 10:59 to 15:45, with one pause 12:07 to 14:28 (2h21, a session waiting for an approval) | 4h46                |
-  | 5 Review, QA, delivery, 15:45 to 16:45 (time of writing)                                         | 1h00                |
-  | **Elapsed, 06:39 to 16:45**                                                                      | **10h06**           |
-  | **Minus the pause: comparable to the box**                                                       | **7h45, 1h45 over** |
+  | Phase                                  | Elapsed                                                     | AI active (2-minute cap / 10-minute cap) |
+  | -------------------------------------- | ----------------------------------------------------------- | ---------------------------------------- |
+  | 1 Discovery, 06:39 to 09:27            | 2h48                                                        | 0h35 / 1h06                              |
+  | 2 Architecture, 09:27 to 10:01         | 0h34                                                        | 0h28 / 0h32                              |
+  | 3 Design, 10:02 to 10:58               | 0h56                                                        | 0h38 / 0h53                              |
+  | 4 Build, 10:59 to 15:45                | 4h46, of which 2h21 paused                                  | 1h56 / 2h29                              |
+  | 5 Review, QA, delivery, 15:45 to 16:48 | 1h03                                                        | 0h42 / 0h48 (measured until 16:43)       |
+  | **Total, 06:39 to 16:48**              | **10h09; minus the pause 7h48, which is 1h48 over the box** | **4h19 / 5h47**                          |
+
+  Elapsed includes two long waits: 1h53 in phase 1, where the session waited for my plan review and approval,
+  and 2h21 in phase 4 (12:07 to 14:28), where it waited on a permission prompt while I was away. Only the second
+  is subtracted as a pause. The Review screen, planned for 12:16, landed at 14:29 because of that pause, not the
+  work.
 
   Why over: discovery and design ran long; the Must journey was complete at 14:54 (5h54 of working time), and I
   then chose to add paste-notes and simulated send; review and QA took longer than budgeted and included one
-  fix. The Review screen, planned for 12:16, landed at 14:29 because of the pause, not the work. AI active time
-  (context only): about 2.5h with a 2-minute cap per gap to 4.0h with a 10-minute cap for phases 1 to 4, my
-  estimate; `docs/qa/phase5/ai-active-time.mjs` recomputes it from the session files.
+  fix.
+
+  AI active time sums the gaps between consecutive events inside each turn of the session files and leaves out
+  the time before each of my prompts. One gap is capped at 2 or at 10 minutes, because the logs cannot tell a
+  long build from waiting for my approval. Waits inside a turn count up to the cap, so the 2-minute figure is
+  the closest to AI-only time. I ran it over the exported sessions and the live phase 5 session. To reproduce:
+  `node docs/qa/phase5/ai-active-time.mjs <folder with the session files>`.
 
 - Code is frozen after this phase. Any later fix is a separate commit marked "after the time box".
